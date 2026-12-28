@@ -1,0 +1,25 @@
+id: home
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - text: "Test home"
+    actions:
+      - row:
+          - button:
+              text: "Choice"
+              action:
+                type: scenario
+                id: test-choice
+          - button:
+              text: "Boolean"
+              action:
+                type: scenario
+                id: test-boolean
+          - button:
+              text: "Default"
+              action:
+                type: scenario
+                id: test-default
+

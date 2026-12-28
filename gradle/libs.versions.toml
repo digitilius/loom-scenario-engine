@@ -1,0 +1,54 @@
+#
+# Copyright 2026 Stanislav Makarov
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+[versions]
+# Spring and Spring Boot are the compatibility floor published to consumers of the library.
+# Raising them is a release decision, not a routine dependency refresh.
+spring = "7.0.12"
+springBoot = "4.1.4"
+snakeyaml = "2.7"
+jackson = "3.1.9"
+junit = "6.0.3"
+slf4j = "2.0.17"
+assertj = "3.27.3"
+
+# Build-time quality tooling. These never reach the published POMs.
+jacoco = "0.8.15"
+spotbugsPlugin = "6.5.11"
+spotbugsTool = "4.10.4"
+
+[libraries]
+spring-framework-bom = { module = "org.springframework:spring-framework-bom", version.ref = "spring" }
+spring-context = { module = "org.springframework:spring-context" }
+spring-test = { module = "org.springframework:spring-test" }
+
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
+spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure" }
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-test = { module = "org.springframework.boot:spring-boot-test" }
+
+snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+spotbugs = { id = "com.github.spotbugs", version.ref = "spotbugsPlugin" }

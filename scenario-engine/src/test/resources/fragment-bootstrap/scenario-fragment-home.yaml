@@ -1,0 +1,11 @@
+id: home
+start: main
+
+steps:
+  main:
+    body:
+      - row:
+          - message: welcome
+    actions:
+      - fragment:
+          name: nav.cancel

@@ -1,0 +1,28 @@
+id: home
+start: main
+
+steps:
+  main:
+    body:
+      - row:
+          - text: "Home"
+    actions:
+      - row:
+          - button:
+              text: "Members"
+              action:
+                type: goto
+                step: members
+          - button:
+              text: "Settings"
+              action:
+                type: goto
+                step: settings
+  members:
+    body:
+      - row:
+          - text: "Members"
+  settings:
+    body:
+      - row:
+          - text: "Settings"

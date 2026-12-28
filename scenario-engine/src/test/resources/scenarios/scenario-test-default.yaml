@@ -1,0 +1,17 @@
+id: test-default
+start: points
+
+steps:
+  points:
+    next: done
+    body:
+      - row:
+          - text: "Enter points"
+    input:
+      type: number
+      target: task.points
+      default: 10
+  done:
+    body:
+      - row:
+          - text: "Done"

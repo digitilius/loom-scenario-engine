@@ -1,0 +1,92 @@
+id: checkout
+start: note
+
+header:
+  - row:
+      - text: "Оформление"
+
+steps:
+  note:
+    next: confirm
+    body:
+      - row:
+          - pre:
+              text: "{0}"
+              args:
+                - ref: cart.summary
+      - row:
+          - toast: true
+    input:
+      type: text
+      target: order.note
+      prompt:
+        text: "Комментарий к заказу (необязательно)"
+      validation:
+        maxLength: 120
+    actions:
+      - row:
+          - button:
+              text: "Без комментария"
+              action:
+                type: invoke
+                name: skip-note
+          - button:
+              text: "Назад"
+              action:
+                type: exit
+
+  confirm:
+    body:
+      - row:
+          - pre:
+              text: "{0}"
+              args:
+                - ref: cart.summary
+      - row:
+          - field:
+              source: order.note
+              label: "Комментарий"
+      - row:
+          - field:
+              source: error.message
+              label: "Ошибка"
+              hideWhenEmpty: true
+      - row:
+          - toast: true
+    actions:
+      - row:
+          - button:
+              text: "Подтвердить"
+              action:
+                type: invoke
+                name: place-order
+          - button:
+              text: "Назад"
+              action:
+                type: goto
+                step: note
+
+  done:
+    body:
+      - row:
+          - text:
+              text: "Заказ *{0}* принят."
+              args:
+                - ref: order.id
+      - row:
+          - field:
+              source: order.total
+              label: "Сумма, ₽"
+      - row:
+          - quote:
+              text: "{0}"
+              args:
+                - ref: order.note
+      - row:
+          - toast: true
+    actions:
+      - row:
+          - button:
+              text: "Новый заказ"
+              action:
+                type: cancel

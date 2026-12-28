@@ -1,0 +1,22 @@
+{
+  "update_type": "message_callback",
+  "timestamp": 1700000001000,
+  "callback": {
+    "timestamp": 1700000001000,
+    "callback_id": "cb-1",
+    "payload": "a1b2c3",
+    "user": {
+      "user_id": 42,
+      "name": "User"
+    }
+  },
+  "message": {
+    "recipient": {
+      "chat_id": 1001,
+      "chat_type": "dialog"
+    },
+    "body": {
+      "mid": "mid-2"
+    }
+  }
+}

@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 Stanislav Makarov
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/master/spotbugs/etc/findbugsfilter.xsd">
+
+    <!--
+      Constructor injection of long-lived collaborators. SpotBugs reports every stored
+      constructor argument whose type it cannot prove immutable as "exposed internal
+      representation", but these fields are shared singletons handed over by the container on
+      purpose: copying them would break the wiring. Scoped to the constructors of the classes
+      that take part in bootstrap wiring, so the same pattern on value types stays visible.
+      FileScenarioStoreFactory holds the one StackSnapshotCodec the bootstrap configures;
+      a copy would persist snapshots with a different json allowlist than the rest of the process.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Method name="&lt;init&gt;"/>
+        <Or>
+            <Class name="online.digitilius.loom.engine.bootstrap.ScenarioBootstrap"/>
+            <Class name="online.digitilius.loom.engine.bootstrap.ScenarioHotDeployer"/>
+            <Class name="online.digitilius.loom.engine.bootstrap.ScenarioRegistrationContext"/>
+            <Class name="online.digitilius.loom.engine.choice.ListOrEnumCountable"/>
+            <Class name="online.digitilius.loom.engine.controller.ScenarioControllerDispatcher"/>
+            <Class name="online.digitilius.loom.engine.engine.ScenarioEngine"/>
+            <Class name="online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithm"/>
+            <Class name="online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithmFactory"/>
+            <Class name="online.digitilius.loom.engine.store.FileScenarioStoreFactory"/>
+            <Class name="online.digitilius.loom.autoconfigure.engine.MicrometerScenarioDiagnostics"/>
+        </Or>
+    </Match>
+
+    <!--
+      ScenarioHandlerMethod is a reflective descriptor: holding and handing back the
+      java.lang.reflect.Method it was built from is the whole point of the type, and Method
+      instances are already defensive copies produced by the reflection API.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.engine.registry.ScenarioHandlerMethod"/>
+    </Match>
+
+    <!--
+      ScenarioFailure is a diagnostics event: the host must see the same throwable
+      the handler threw. Copying it would lose identity and the live stack.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.engine.engine.ScenarioFailure"/>
+        <Field name="cause"/>
+    </Match>
+
+    <!--
+      ScenarioLoadMethod is the same kind of reflective descriptor as ScenarioHandlerMethod:
+      the java.lang.reflect.Method it was built from is the thing the registry invokes, and
+      Method instances are already defensive copies produced by the reflection API. The loader
+      bean is the Spring instance that owns the method, not a value to copy.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.engine.load.ScenarioLoadMethod"/>
+    </Match>
+
+    <!--
+      LoaderContext is the snapshot a @ScenarioLoad method reads. The compact constructor
+      copies both maps (null values kept; Map.copyOf would reject them) and wraps the copies
+      in Collections.unmodifiableMap. SpotBugs still reports the accessors: it judges them by
+      the declared Map return type and does not follow freeze().
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+        <Class name="online.digitilius.loom.engine.load.LoaderContext"/>
+        <Or>
+            <Field name="global"/>
+            <Field name="local"/>
+        </Or>
+    </Match>
+
+    <!--
+      Accessors that hand back a collection the constructor already made unmodifiable. SpotBugs
+      judges the accessor by the declared return type (List, Map), and the wrapping happens in a
+      constructor or record header it does not follow, so every one of these reads as an exposed
+      mutable field. Each field was checked by hand against its initialiser:
+
+        ScreenKeyboard.rows              - record header replaces every row with List.copyOf and
+                                           the outer list with the result of Stream.toList
+        RenderModel.actionRows           - record header rebuilds the rows through List.copyOf and
+                                           copies the outer list
+        StackSnapshot.frames             - record header wraps an ArrayList copy in
+                                           Collections.unmodifiableList
+        StackSnapshot.globalContext      - record header wraps a LinkedHashMap copy in
+                                           Collections.unmodifiableMap (a copy, not a view, so
+                                           Map.copyOf is only avoided because a context value may
+                                           legitimately be null)
+        DefaultScenarioContext.overlay /
+        step / scenario / session        - wrap() applies Collections.unmodifiableMap. The
+                                           read-through is deliberate (a handler must see what
+                                           the current transition wrote) and the wrapper is what
+                                           keeps the handler from writing back. Map.copyOf is not
+                                           used: a context value may be null, and a copy would
+                                           hide later writes. The old field names globalContext
+                                           and localContext are scenario (frame) and session.
+        ScopeView.values                 - constructor wraps the scope map in
+                                           Collections.unmodifiableMap for the same live
+                                           read-only reason. asMap() returns that wrapper.
+        ScenarioFragment.bodyRowsRaw /
+        ScenarioFragment.actionsRowsRaw - compact constructor deep-copies every nested map and
+                                           list (null values kept) and wraps the outer list in
+                                           List.copyOf; SpotBugs does not follow freezeRows()
+
+      A caller of any of these accessors gets an UnsupportedOperationException on mutation, which
+      is the property EI_EXPOSE_REP exists to protect.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+        <Or>
+            <And>
+                <Class name="online.digitilius.loom.engine.adapter.ScreenKeyboard"/>
+                <Field name="rows"/>
+            </And>
+            <And>
+                <Class name="online.digitilius.loom.engine.model.RenderModel"/>
+                <Field name="actionRows"/>
+            </And>
+            <And>
+                <Class name="online.digitilius.loom.engine.model.StackSnapshot"/>
+                <Or>
+                    <Field name="frames"/>
+                    <Field name="globalContext"/>
+                </Or>
+            </And>
+            <And>
+                <Class name="online.digitilius.loom.engine.context.DefaultScenarioContext"/>
+                <Or>
+                    <Field name="overlay"/>
+                    <Field name="step"/>
+                    <Field name="scenario"/>
+                    <Field name="session"/>
+                </Or>
+            </And>
+            <And>
+                <Class name="online.digitilius.loom.engine.context.ScopeView"/>
+                <Field name="values"/>
+            </And>
+            <And>
+                <Class name="online.digitilius.loom.engine.model.fragment.ScenarioFragment"/>
+                <Or>
+                    <Field name="bodyRowsRaw"/>
+                    <Field name="actionsRowsRaw"/>
+                </Or>
+            </And>
+        </Or>
+    </Match>
+
+    <!--
+      DeployedWorld.loaders is the loader map of one published generation. capture() and
+      withLoaders() store Map.copyOf, so the field is already an immutable snapshot. SpotBugs
+      judges loaders() by the declared Map return type and does not follow Map.copyOf.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+        <Class name="online.digitilius.loom.engine.bootstrap.DeployedWorld"/>
+        <Field name="loaders"/>
+    </Match>
+
+    <!--
+      ControllerResult.failCause is the Throwable a handler failed with, kept so a host can report
+      or rethrow the original problem. There is no defensive copy to make: Throwable has no copy
+      constructor, and a copy would lose the type the host matches on and the stack trace and
+      suppressed exceptions that make the value worth carrying at all. Handing back the same
+      instance the handler threw is the contract.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.engine.controller.ControllerResult"/>
+        <Field name="failCause"/>
+    </Match>
+
+    <!--
+      Max adapter Jackson DTO records: list fields are immutable snapshots from deserialization;
+      accessors intentionally return the backing list reference.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="~online\.digitilius\.loom\.max\.api\.model\..*"/>
+    </Match>
+
+    <!--
+      Max adapter wiring types store long-lived collaborators (HTTP client, mapper, handlers) by design.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Method name="&lt;init&gt;"/>
+        <Or>
+            <Class name="online.digitilius.loom.max.api.MaxApiClient"/>
+            <Class name="online.digitilius.loom.max.api.MaxApiClient$Builder"/>
+            <Class name="online.digitilius.loom.max.delivery.DialogOutbox"/>
+            <Class name="online.digitilius.loom.max.transport.LongPollingReceiver"/>
+            <Class name="online.digitilius.loom.max.transport.WebhookHandler"/>
+        </Or>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.max.api.MaxApiClient$Builder"/>
+        <Method name="mapper"/>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.max.MaxAdapter$Builder"/>
+    </Match>
+    <Match>
+        <Bug pattern="SBSC_USE_STRINGBUFFER_CONCATENATION"/>
+        <Class name="online.digitilius.loom.max.render.MaxHtmlFormatter"/>
+    </Match>
+    <Match>
+        <Bug pattern="IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD"/>
+        <Class name="online.digitilius.loom.max.render.MaxImageCache$1"/>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.max.tls.TrustStores$TrustStoreConfig"/>
+    </Match>
+
+    <!--
+      Spring {@code @ConfigurationProperties} nested objects are bound in place; getters expose
+      the same nested instances Boot mutates during property binding.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+        <Class name="online.digitilius.loom.max.starter.MaxProperties"/>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Class name="online.digitilius.loom.max.starter.MaxWebhookController"/>
+    </Match>
+
+</FindBugsFilter>

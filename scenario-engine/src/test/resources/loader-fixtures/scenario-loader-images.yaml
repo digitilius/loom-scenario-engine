@@ -1,0 +1,14 @@
+id: gallery
+start: landing
+
+steps:
+  landing:
+    body:
+      - row:
+          - text: "Landing"
+  mainMenu:
+    image:
+      classpath: images/main-menu-banner.png
+    body:
+      - row:
+          - text: "Main menu"

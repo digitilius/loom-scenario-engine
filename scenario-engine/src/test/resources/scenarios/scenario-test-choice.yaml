@@ -1,0 +1,17 @@
+id: test-choice
+start: select
+
+steps:
+  select:
+    next: done
+    body:
+      - row:
+          - text: "Select color"
+    input:
+      type: choice
+      target: test.value
+      source: colors
+  done:
+    body:
+      - row:
+          - text: "Done"

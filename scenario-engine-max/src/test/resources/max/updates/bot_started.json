@@ -1,0 +1,7 @@
+{
+  "update_type": "bot_started",
+  "timestamp": 1700000002000,
+  "chat_id": 4242,
+  "payload": "deep-link",
+  "user_locale": "en"
+}

@@ -1,0 +1,214 @@
+/*
+ * Copyright 2026 Stanislav Makarov
+ * 
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import com.github.spotbugs.snom.Confidence
+import com.github.spotbugs.snom.Effort
+import com.github.spotbugs.snom.SpotBugsTask
+
+plugins {
+    alias(libs.plugins.spotbugs) apply false
+}
+
+group = 'online.digitilius.loom'
+version = providers.gradleProperty('releaseVersion')
+        .orElse('0.2.0-SNAPSHOT')
+        .get()
+
+def artifactMetadata = [
+        'scenario-engine'        : [
+                name       : 'Loom Scenario Engine',
+                description: 'YAML scenario DSL, runtime engine, and channel adapter API.'
+        ],
+        'scenario-engine-starter': [
+                name       : 'Loom Scenario Engine Spring Boot Starter',
+                description: 'Spring Boot auto-configuration for Loom Scenario Engine.'
+        ],
+        'scenario-engine-max'        : [
+                name       : 'Loom Scenario Engine Max Adapter',
+                description: 'Max (VK) messenger HTTP client, transport, and delivery for Loom Scenario Engine.'
+        ],
+        'scenario-engine-max-starter': [
+                name       : 'Loom Scenario Engine Max Spring Boot Starter',
+                description: 'Spring Boot auto-configuration for the Max messenger adapter.'
+        ]
+]
+
+subprojects {
+    apply plugin: 'java-library'
+    apply plugin: 'maven-publish'
+    apply plugin: 'signing'
+    apply plugin: 'jacoco'
+    apply plugin: 'com.github.spotbugs'
+
+    repositories {
+        mavenCentral()
+    }
+
+    group = this.group
+    version = this.version
+    description = artifactMetadata[project.name].description
+
+    java {
+        withSourcesJar()
+        withJavadocJar()
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    processResources {
+        from("$rootDir/LICENSE") { into 'META-INF' }
+        from("$rootDir/NOTICE") { into 'META-INF' }
+    }
+
+    tasks.named('sourcesJar', Jar) {
+        from("$rootDir/LICENSE") { into 'META-INF' }
+        from("$rootDir/NOTICE") { into 'META-INF' }
+    }
+
+    tasks.named('javadocJar', Jar) {
+        from("$rootDir/LICENSE") { into 'META-INF' }
+        from("$rootDir/NOTICE") { into 'META-INF' }
+    }
+
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+
+    tasks.withType(Javadoc).configureEach {
+        options.encoding = 'UTF-8'
+        options.charSet = 'UTF-8'
+        options.addBooleanOption('Xdoclint:all,-missing', true)
+        options.addBooleanOption('Werror', true)
+    }
+
+    publishing {
+        publications {
+            javaMaven(MavenPublication) {
+                artifactId = project.name
+                from components.java
+                pom {
+                    name = artifactMetadata[project.name].name
+                    description = artifactMetadata[project.name].description
+                    url = 'https://github.com/digitilius/loom-scenario-engine'
+                    inceptionYear = '2026'
+                    licenses {
+                        license {
+                            name = 'The Apache License, Version 2.0'
+                            url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                            distribution = 'repo'
+                        }
+                    }
+                    developers {
+                        developer {
+                            id = 'stasmakarov'
+                            name = 'Stanislav Makarov'
+                            email = 'digitilius.admin@gmail.com'
+                            organization = 'Digitilius'
+                            organizationUrl = 'https://digitilius.online'
+                        }
+                    }
+                    scm {
+                        connection = 'scm:git:https://github.com/digitilius/loom-scenario-engine.git'
+                        developerConnection = 'scm:git:ssh://github.com/digitilius/loom-scenario-engine.git'
+                        url = 'https://github.com/digitilius/loom-scenario-engine'
+                    }
+                }
+            }
+        }
+        repositories {
+            maven {
+                name = 'GitHubPackages'
+                url = uri('https://maven.pkg.github.com/digitilius/loom-scenario-engine')
+                credentials {
+                    username = project.findProperty('gpr.user') ?: System.getenv('GITHUB_ACTOR') ?: ''
+                    password = project.findProperty('gpr.key') ?: System.getenv('GITHUB_TOKEN') ?: ''
+                }
+            }
+        }
+    }
+
+    def signingKey = providers.environmentVariable('SIGNING_KEY')
+    def signingPassword = providers.environmentVariable('SIGNING_PASSWORD')
+
+    signing {
+        required = {
+            !project.version.toString().endsWith('-SNAPSHOT')
+        }
+        if (signingKey.isPresent()) {
+            useInMemoryPgpKeys(signingKey.get(), signingPassword.orNull)
+        }
+        sign publishing.publications.javaMaven
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs.add('-parameters')
+        options.compilerArgs.add('-Xlint:all')
+        // Both source sets compile without a single lint warning, so the cheapest way to keep it
+        // that way is to fail on the first new one. The accepted cost: a toolchain upgrade that
+        // adds a warning category turns into a compilation failure until the new findings are
+        // fixed or the category is excluded from '-Xlint:all'.
+        options.compilerArgs.add('-Werror')
+    }
+
+    jacoco {
+        toolVersion = libs.versions.jacoco.get()
+    }
+
+    tasks.named('test', Test) {
+        finalizedBy tasks.named('jacocoTestReport')
+    }
+
+    tasks.named('jacocoTestReport', JacocoReport) {
+        dependsOn tasks.named('test')
+        reports {
+            xml.required = true
+            html.required = true
+        }
+    }
+
+    // Coverage thresholds live in :scenario-engine; that module wires verification into 'check'.
+    // To run gates explicitly: ./gradlew test jacocoTestReport jacocoTestCoverageVerification
+    tasks.named('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+        dependsOn tasks.named('test')
+    }
+
+    spotbugs {
+        toolVersion = libs.versions.spotbugsTool
+        // Kotlin enums are not readable as constants from the Groovy DSL; valueOf is the
+        // workaround documented by the plugin.
+        effort = Effort.valueOf('MAX')
+        reportLevel = Confidence.valueOf('DEFAULT')
+        excludeFilter = rootProject.file('config/spotbugs/exclude.xml')
+        // Both modules analyse clean, so a new finding fails the build. A finding that is wrong
+        // about this code base belongs in the exclude filter with the reasoning that makes it
+        // wrong, not here.
+        ignoreFailures = false
+    }
+
+    tasks.withType(SpotBugsTask).configureEach {
+        reports {
+            xml.required = true
+            html.required = true
+        }
+    }
+
+    // Test code is not published and follows different conventions; analysing it only adds noise.
+    tasks.named('spotbugsTest', SpotBugsTask) {
+        enabled = false
+    }
+}

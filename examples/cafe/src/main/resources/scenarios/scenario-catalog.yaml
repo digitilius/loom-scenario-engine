@@ -1,0 +1,37 @@
+id: catalog
+start: pick-category
+
+header:
+  - row:
+      - text: "Категория"
+
+steps:
+  pick-category:
+    body:
+      - row:
+          - text: "Что смотрим?"
+      - row:
+          - toast: true
+    input:
+      type: choice
+      target: order.category
+      source: menu-categories
+    actions:
+      - row:
+          - button:
+              text: "Позиции"
+              action:
+                type: scenario
+                id: items
+                header:
+                  inherit: true
+          - button:
+              text: "Корзина"
+              action:
+                type: scenario
+                id: cart
+                count: true
+          - button:
+              text: "Назад"
+              action:
+                type: exit

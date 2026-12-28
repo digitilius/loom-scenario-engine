@@ -1,0 +1,40 @@
+id: create-task
+start: assignee
+resumable: true
+
+steps:
+  assignee:
+    next: points
+    body:
+      - row:
+          - text: "Assignee"
+    input:
+      type: text
+      target: task.assignee
+  points:
+    next: due-date
+    body:
+      - row:
+          - text: "Points"
+    input:
+      type: number
+      target: task.points
+  due-date:
+    next: summary
+    body:
+      - row:
+          - text: "Due date"
+    input:
+      type: date
+      target: task.dueDate
+  summary:
+    body:
+      - fragment:
+          name: loader.ui.thin_separator
+      - row:
+          - text: "Summary"
+    actions:
+      - fragment:
+          name: loader.nav.next_cancel
+          arguments:
+            nextStep: assignee

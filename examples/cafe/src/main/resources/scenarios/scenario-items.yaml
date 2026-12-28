@@ -1,0 +1,47 @@
+id: items
+start: list
+
+header:
+  - row:
+      - text: "Меню"
+
+steps:
+  list:
+    body:
+      - row:
+          - text: "Выберите позицию"
+      - row:
+          - toast: true
+    input:
+      type: choice
+      target: order.itemId
+      source: menu-items
+      emptyState:
+        text: "В этой категории пусто"
+      details:
+        scenario: item
+        globalTarget: order.itemId
+        header:
+          inherit: true
+      pagination:
+        page: items.page
+        first:
+          text: "|<<"
+        prev:
+          text: "<"
+        next:
+          text: ">"
+        last:
+          text: ">>|"
+    actions:
+      - row:
+          - button:
+              text: "Корзина"
+              action:
+                type: scenario
+                id: cart
+                count: true
+          - button:
+              text: "Назад"
+              action:
+                type: exit

@@ -1,0 +1,29 @@
+id: home
+start: ask-name
+
+steps:
+  ask-name:
+    next: greeting
+    body:
+      - row:
+          - text: "Loom Scenario Engine quickstart"
+    input:
+      type: text
+      target: user.name
+      prompt:
+        text: "Type your name:"
+
+  greeting:
+    body:
+      - row:
+          - text:
+              text: "Hello, {0}!"
+              args:
+                - ref: user.name
+    actions:
+      - row:
+          - button:
+              text: "Start again"
+              action:
+                type: invoke
+                name: restart

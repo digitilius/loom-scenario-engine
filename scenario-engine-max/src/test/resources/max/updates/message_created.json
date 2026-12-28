@@ -1,0 +1,24 @@
+{
+  "update_type": "message_created",
+  "timestamp": 1700000000000,
+  "message": {
+    "sender": {
+      "user_id": 42,
+      "name": "User",
+      "is_bot": false
+    },
+    "recipient": {
+      "chat_id": 1001,
+      "chat_type": "dialog",
+      "user_id": 42
+    },
+    "timestamp": 1700000000000,
+    "body": {
+      "mid": "mid-1",
+      "seq": 1,
+      "text": "hello"
+    }
+  },
+  "user_locale": "ru",
+  "future_field": "ignored"
+}

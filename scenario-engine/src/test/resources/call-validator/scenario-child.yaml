@@ -1,0 +1,7 @@
+id: child
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - text: "Child"

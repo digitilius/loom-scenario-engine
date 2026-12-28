@@ -1,0 +1,60 @@
+id: cart
+start: review
+
+header:
+  - row:
+      - text: "Корзина"
+
+steps:
+  review:
+    body:
+      - row:
+          - pre:
+              text: "{0}"
+              args:
+                - ref: cart.summary
+      - row:
+          - field:
+              source: error.message
+              label: "Ошибка"
+              hideWhenEmpty: true
+      - row:
+          - toast: true
+    input:
+      type: choice
+      target: cart.lineId
+      source: cart-lines
+      emptyState:
+        text: "Корзина пуста"
+    actions:
+      - row:
+          - button:
+              text: "+"
+              action:
+                type: invoke
+                name: line-inc
+          - button:
+              text: "−"
+              action:
+                type: invoke
+                name: line-dec
+          - button:
+              text: "Убрать"
+              action:
+                type: invoke
+                name: line-remove
+      - row:
+          - button:
+              text: "Оформить"
+              action:
+                type: invoke
+                name: go-checkout
+          - button:
+              text: "Очистить"
+              action:
+                type: invoke
+                name: clear-cart
+          - button:
+              text: "Назад"
+              action:
+                type: exit

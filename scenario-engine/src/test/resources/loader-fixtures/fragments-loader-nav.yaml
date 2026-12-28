@@ -1,0 +1,22 @@
+fragments:
+  loader.nav.next_cancel:
+    params:
+      - nextStep
+    actions:
+      - row:
+          - button:
+              textKey: nav.next
+              action:
+                type: goto
+                step: ${nextStep}
+          - button:
+              textKey: nav.cancel
+              action:
+                type: cancel
+
+  loader.ui.thin_separator:
+    body:
+      - row:
+          - separator:
+              symbol: "—"
+              repeat: 0

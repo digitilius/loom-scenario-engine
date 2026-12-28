@@ -1,0 +1,2173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/digitilius/loom-scenario-engine/schema/scenario-dsl-2.2.schema.json",
+  "title": "Loom Scenario DSL 2.2 draft (scenario and fragment documents)",
+  "description": "Structural schema for the DSL 2.2 draft in spec/scenario-dsl-2.2.md. Cross-references, bindings to Java and other checks listed in spec/schema-notes.md are checked by the engine at bootstrap. Validate documents loaded as YAML 1.1 (SnakeYAML semantics), with bare yes/no keys of field.boolean normalised to strings.",
+  "if": {
+    "type": "object",
+    "required": [
+      "fragments"
+    ]
+  },
+  "then": {
+    "$ref": "#/$defs/fragmentDocument"
+  },
+  "else": {
+    "$ref": "#/$defs/scenarioDocument"
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "description": "§2.5 identifier"
+    },
+    "nonBlank": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "§2.5 non-blank identifier"
+    },
+    "displayText": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
+      "description": "§2.5 display text"
+    },
+    "nonBlankDisplayText": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        {
+          "type": [
+            "number",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    "scalar": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
+      "description": "§2.5 scalar"
+    },
+    "boolean": {
+      "type": "boolean"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647,
+      "description": "§2.5 count"
+    },
+    "positiveCount": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "bound": {
+      "type": "integer",
+      "minimum": -9223372036854775808,
+      "maximum": 9223372036854775807,
+      "description": "§2.5 bound"
+    },
+    "duration": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+([mM][sS]|[sSmMhH])$"
+        }
+      ],
+      "description": "§12.4 duration"
+    },
+    "readKey": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "not": {
+            "const": "error.message"
+          },
+          "description": "error.message is not written by a 2.1 engine (§5.10)"
+        }
+      ]
+    },
+    "fieldSource": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/identifier"
+        },
+        {
+          "not": {
+            "const": "error.message"
+          },
+          "description": "error.message is not written by a 2.1 engine (§5.10)"
+        }
+      ]
+    },
+    "formatToken": {
+      "enum": [
+        "bold",
+        "italic",
+        "underline",
+        "strikethrough",
+        "spoiler",
+        "code"
+      ]
+    },
+    "format": {
+      "description": "§9.3 whole-string format",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/formatToken"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/formatToken"
+          },
+          "not": {
+            "contains": {
+              "const": "code"
+            }
+          }
+        },
+        {
+          "type": "array",
+          "const": [
+            "code"
+          ]
+        }
+      ]
+    },
+    "argFormat": {
+      "enum": [
+        "number",
+        "date",
+        "datetime",
+        "time"
+      ]
+    },
+    "textArg": {
+      "description": "§9.2",
+      "type": "object",
+      "oneOf": [
+        {
+          "properties": {
+            "ref": {
+              "$ref": "#/$defs/readKey"
+            },
+            "format": {
+              "$ref": "#/$defs/argFormat"
+            }
+          },
+          "required": [
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "literal": {
+              "$ref": "#/$defs/scalar"
+            }
+          },
+          "required": [
+            "literal"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/textArg"
+      }
+    },
+    "textItem": {
+      "description": "§10.2",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/displayText"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            },
+            "format": {
+              "$ref": "#/$defs/format"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "messageItem": {
+      "description": "§10.3",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            },
+            "format": {
+              "$ref": "#/$defs/format"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "quoteItem": {
+      "description": "§10.7",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/displayText"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "preItem": {
+      "description": "§10.7",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/displayText"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            },
+            "language": {
+              "$ref": "#/$defs/nonBlank"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "keyTextWithFormat": {
+      "description": "key scalar or {text|textKey, args, format}. emptyState and pagination labels.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            },
+            "format": {
+              "$ref": "#/$defs/format"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "keyText": {
+      "description": "key scalar or {text|textKey, args}",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "optionText": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlankDisplayText"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "field": {
+      "description": "§10.4",
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/fieldSource"
+        },
+        "label": {
+          "$ref": "#/$defs/displayText"
+        },
+        "labelKey": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "args": {
+          "$ref": "#/$defs/args"
+        },
+        "showLabel": {
+          "$ref": "#/$defs/boolean"
+        },
+        "hideWhenEmpty": {
+          "$ref": "#/$defs/boolean"
+        },
+        "boolean": {
+          "description": "§10.4, §2.6.1: bare YAML 1.1 yes/no keys arrive as booleans and MUST be normalised to \"yes\"/\"no\" before validation",
+          "type": "object",
+          "properties": {
+            "yes": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "no": {
+              "$ref": "#/$defs/nonBlank"
+            }
+          },
+          "required": [
+            "yes",
+            "no"
+          ],
+          "additionalProperties": false
+        },
+        "valueStyle": {
+          "enum": [
+            "plain",
+            "bold",
+            "code",
+            "quote"
+          ]
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "label",
+          "labelKey"
+        ]
+      },
+      "dependentSchemas": {
+        "args": {
+          "anyOf": [
+            {
+              "required": [
+                "label"
+              ]
+            },
+            {
+              "required": [
+                "labelKey"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "separator": {
+      "description": "§10.5",
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": [
+                "number",
+                "boolean"
+              ]
+            }
+          ]
+        },
+        "repeat": {
+          "$ref": "#/$defs/count"
+        }
+      },
+      "additionalProperties": false
+    },
+    "markdown": {
+      "description": "§10.6",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "$ref": "#/$defs/readKey"
+            }
+          },
+          "required": [
+            "ref"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "poll": {
+      "description": "§10.8",
+      "type": "object",
+      "properties": {
+        "question": {
+          "$ref": "#/$defs/keyText"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/optionText"
+          }
+        },
+        "isAnonymous": {
+          "$ref": "#/$defs/boolean"
+        },
+        "allowsMultipleAnswers": {
+          "$ref": "#/$defs/boolean"
+        }
+      },
+      "required": [
+        "question",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "quiz": {
+      "description": "§10.8",
+      "type": "object",
+      "properties": {
+        "question": {
+          "$ref": "#/$defs/keyText"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/optionText"
+          }
+        },
+        "isAnonymous": {
+          "$ref": "#/$defs/boolean"
+        },
+        "correct": {
+          "$ref": "#/$defs/positiveCount"
+        },
+        "explanation": {
+          "$ref": "#/$defs/keyText"
+        }
+      },
+      "required": [
+        "question",
+        "options",
+        "correct"
+      ],
+      "additionalProperties": false
+    },
+    "toastSlot": {
+      "description": "§10.9",
+      "anyOf": [
+        {
+          "const": true
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/nonBlank"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "headerItem": {
+      "description": "§10.1 header placement (no poll/quiz/toast/button)",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/textItem"
+        },
+        "message": {
+          "$ref": "#/$defs/messageItem"
+        },
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "markdown": {
+          "$ref": "#/$defs/markdown"
+        },
+        "quote": {
+          "$ref": "#/$defs/quoteItem"
+        },
+        "pre": {
+          "$ref": "#/$defs/preItem"
+        },
+        "separator": {
+          "$ref": "#/$defs/separator"
+        }
+      },
+      "additionalProperties": false
+    },
+    "bodyItem": {
+      "description": "§10.1 body placement",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/textItem"
+        },
+        "message": {
+          "$ref": "#/$defs/messageItem"
+        },
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "markdown": {
+          "$ref": "#/$defs/markdown"
+        },
+        "quote": {
+          "$ref": "#/$defs/quoteItem"
+        },
+        "pre": {
+          "$ref": "#/$defs/preItem"
+        },
+        "separator": {
+          "$ref": "#/$defs/separator"
+        },
+        "poll": {
+          "$ref": "#/$defs/poll"
+        },
+        "quiz": {
+          "$ref": "#/$defs/quiz"
+        },
+        "toast": {
+          "$ref": "#/$defs/toastSlot"
+        }
+      },
+      "additionalProperties": false
+    },
+    "actionItem": {
+      "description": "§10.1 actions placement: buttons only (text is a load error)",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "button": {
+          "$ref": "#/$defs/button"
+        }
+      },
+      "additionalProperties": false
+    },
+    "visibleWhen": {
+      "description": "§7.2.1 presence test: exactly one of filled/empty",
+      "type": "object",
+      "properties": {
+        "filled": {
+          "$ref": "#/$defs/readKey"
+        },
+        "empty": {
+          "$ref": "#/$defs/readKey"
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
+    },
+    "bodyRowValue": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bodyItem"
+          },
+          "if": {
+            "contains": {
+              "anyOf": [
+                {
+                  "required": [
+                    "separator"
+                  ]
+                },
+                {
+                  "required": [
+                    "poll"
+                  ]
+                },
+                {
+                  "required": [
+                    "quiz"
+                  ]
+                },
+                {
+                  "required": [
+                    "quote"
+                  ]
+                },
+                {
+                  "required": [
+                    "pre"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "maxItems": 1
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/bodyItem"
+              },
+              "if": {
+                "contains": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "separator"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "poll"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "quiz"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "quote"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "pre"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "then": {
+                "maxItems": 1
+              }
+            },
+            "id": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "visible": {
+              "$ref": "#/$defs/boolean"
+            },
+            "visibleWhen": {
+              "$ref": "#/$defs/visibleWhen"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false,
+          "not": {
+            "description": "§7.2.2: visible and visibleWhen are mutually exclusive (load error, §15)",
+            "required": [
+              "visible",
+              "visibleWhen"
+            ]
+          }
+        }
+      ]
+    },
+    "headerRowValue": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/headerItem"
+          },
+          "if": {
+            "contains": {
+              "anyOf": [
+                {
+                  "required": [
+                    "separator"
+                  ]
+                },
+                {
+                  "required": [
+                    "poll"
+                  ]
+                },
+                {
+                  "required": [
+                    "quiz"
+                  ]
+                },
+                {
+                  "required": [
+                    "quote"
+                  ]
+                },
+                {
+                  "required": [
+                    "pre"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "maxItems": 1
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/headerItem"
+              },
+              "if": {
+                "contains": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "separator"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "poll"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "quiz"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "quote"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "pre"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "then": {
+                "maxItems": 1
+              }
+            },
+            "id": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "visible": {
+              "$ref": "#/$defs/boolean"
+            },
+            "visibleWhen": {
+              "$ref": "#/$defs/visibleWhen"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false,
+          "not": {
+            "description": "§7.2.2: visible and visibleWhen are mutually exclusive (load error, §15)",
+            "required": [
+              "visible",
+              "visibleWhen"
+            ]
+          }
+        }
+      ]
+    },
+    "actionRowValue": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/actionItem"
+          },
+          "if": {
+            "contains": {
+              "anyOf": [
+                {
+                  "required": [
+                    "separator"
+                  ]
+                },
+                {
+                  "required": [
+                    "poll"
+                  ]
+                },
+                {
+                  "required": [
+                    "quiz"
+                  ]
+                },
+                {
+                  "required": [
+                    "quote"
+                  ]
+                },
+                {
+                  "required": [
+                    "pre"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "maxItems": 1
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/actionItem"
+              },
+              "if": {
+                "contains": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "separator"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "poll"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "quiz"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "quote"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "pre"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "then": {
+                "maxItems": 1
+              }
+            },
+            "id": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "visible": {
+              "$ref": "#/$defs/boolean"
+            },
+            "visibleWhen": {
+              "$ref": "#/$defs/visibleWhen"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false,
+          "not": {
+            "description": "§7.2.2: visible and visibleWhen are mutually exclusive (load error, §15)",
+            "required": [
+              "visible",
+              "visibleWhen"
+            ]
+          }
+        }
+      ]
+    },
+    "fragmentRef": {
+      "description": "§8.3",
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/scalar"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "visible": {
+          "$ref": "#/$defs/boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "bodyEntry": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/bodyRowValue"
+        },
+        "fragment": {
+          "$ref": "#/$defs/fragmentRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "actionEntry": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/actionRowValue"
+        },
+        "fragment": {
+          "$ref": "#/$defs/fragmentRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "headerEntry": {
+      "description": "§6.1",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/headerRowValue"
+        },
+        "fragment": {
+          "$ref": "#/$defs/fragmentRef"
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fragmentBodyEntry": {
+      "description": "§8.2 fragments do not nest",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/bodyRowValue"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fragmentActionEntry": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/actionRowValue"
+        }
+      },
+      "additionalProperties": false
+    },
+    "header": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/headerEntry"
+      },
+      "contains": {
+        "required": [
+          "image"
+        ]
+      },
+      "minContains": 0,
+      "maxContains": 1
+    },
+    "image": {
+      "description": "§4.1",
+      "type": "object",
+      "properties": {
+        "classpath": {
+          "$ref": "#/$defs/nonBlank"
+        }
+      },
+      "required": [
+        "classpath"
+      ],
+      "additionalProperties": false
+    },
+    "button": {
+      "description": "§11",
+      "type": "object",
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/displayText"
+        },
+        "textKey": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "args": {
+          "$ref": "#/$defs/args"
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "id": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "visible": {
+          "$ref": "#/$defs/boolean"
+        },
+        "visibleWhen": {
+          "$ref": "#/$defs/visibleWhen"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "description": "§7.2.2: visible and visibleWhen are mutually exclusive (load error, §15)",
+        "required": [
+          "visible",
+          "visibleWhen"
+        ]
+      },
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "textKey"
+          ]
+        }
+      ]
+    },
+    "inKeys": {
+      "description": "§5.7.1 in-mapping: keys copied into the child scenario scope",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonBlank"
+      },
+      "uniqueItems": true
+    },
+    "inheritHeader": {
+      "type": "object",
+      "properties": {
+        "inherit": {
+          "$ref": "#/$defs/boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "toastMessage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "feedbackToast": {
+      "description": "§12.4",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "info",
+                "success",
+                "warning",
+                "error"
+              ]
+            },
+            "message": {
+              "$ref": "#/$defs/toastMessage"
+            },
+            "messageKey": {
+              "$ref": "#/$defs/toastMessage"
+            },
+            "channel": {
+              "enum": [
+                "inline",
+                "bubble",
+                "callback"
+              ]
+            },
+            "ttl": {
+              "$ref": "#/$defs/duration"
+            },
+            "persist": {
+              "$ref": "#/$defs/boolean"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "message"
+              ]
+            },
+            {
+              "required": [
+                "messageKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "sticker": {
+      "description": "§12.4",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pool": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "source": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "emoji"
+                    },
+                    "value": {
+                      "$ref": "#/$defs/nonBlank"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "file"
+                    },
+                    "path": {
+                      "$ref": "#/$defs/nonBlank"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "path"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "ttl": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "pool"
+              ]
+            },
+            {
+              "required": [
+                "source"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "action": {
+      "description": "§12. type set and count are rejected (§12.3, §17).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "goto",
+            "scenario",
+            "invoke",
+            "exit",
+            "cancel"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "goto"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "step": {
+                "$ref": "#/$defs/identifier"
+              }
+            },
+            "required": [
+              "step"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "scenario"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "id": {
+                "$ref": "#/$defs/nonBlank"
+              },
+              "header": {
+                "$ref": "#/$defs/inheritHeader"
+              },
+              "in": {
+                "$ref": "#/$defs/inKeys"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "invoke"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "name": {
+                "$ref": "#/$defs/nonBlank"
+              },
+              "argument": {
+                "$ref": "#/$defs/identifier"
+              },
+              "toast": {
+                "$ref": "#/$defs/feedbackToast"
+              },
+              "sticker": {
+                "$ref": "#/$defs/sticker"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "exit"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cancel"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "choiceSource": {
+      "description": "§13.8",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "enum": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/nonBlank"
+              }
+            },
+            "textKeyPattern": {
+              "$ref": "#/$defs/nonBlank"
+            }
+          },
+          "required": [
+            "enum"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "options": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "$ref": "#/$defs/nonBlank"
+                  },
+                  "text": {
+                    "$ref": "#/$defs/displayText"
+                  },
+                  "textKey": {
+                    "$ref": "#/$defs/nonBlank"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "required": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "textKey"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "options"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "prompt": {
+      "description": "§9.1 input.prompt",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "message": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "text": {
+              "$ref": "#/$defs/displayText"
+            },
+            "textKey": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "args": {
+              "$ref": "#/$defs/args"
+            },
+            "format": {
+              "$ref": "#/$defs/format"
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "message"
+              ]
+            },
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "textKey"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "pagination": {
+      "description": "§13.9",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "pageSizeKey": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "first": {
+          "$ref": "#/$defs/keyTextWithFormat"
+        },
+        "prev": {
+          "$ref": "#/$defs/keyTextWithFormat"
+        },
+        "next": {
+          "$ref": "#/$defs/keyTextWithFormat"
+        },
+        "last": {
+          "$ref": "#/$defs/keyTextWithFormat"
+        },
+        "inactiveLabel": {
+          "$ref": "#/$defs/keyTextWithFormat"
+        }
+      },
+      "required": [
+        "page",
+        "first",
+        "prev",
+        "next",
+        "last"
+      ],
+      "additionalProperties": false
+    },
+    "details": {
+      "description": "§13.10",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nonBlank"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "scenario": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "as": {
+              "$ref": "#/$defs/nonBlank"
+            },
+            "in": {
+              "$ref": "#/$defs/inKeys"
+            },
+            "header": {
+              "$ref": "#/$defs/inheritHeader"
+            }
+          },
+          "required": [
+            "scenario"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "input": {
+      "description": "§13.1",
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "text",
+            "number",
+            "date",
+            "time",
+            "date_time",
+            "datetime",
+            "choice",
+            "boolean",
+            "none"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/identifier"
+        },
+        "source": {
+          "$ref": "#/$defs/choiceSource"
+        },
+        "prompt": {
+          "$ref": "#/$defs/prompt"
+        },
+        "default": {
+          "$ref": "#/$defs/scalar"
+        },
+        "validation": {
+          "type": "object",
+          "minProperties": 1
+        },
+        "emptyState": {
+          "$ref": "#/$defs/keyTextWithFormat"
+        },
+        "pagination": {
+          "$ref": "#/$defs/pagination"
+        },
+        "details": {
+          "$ref": "#/$defs/details"
+        },
+        "commit": {
+          "$ref": "#/$defs/nonBlank"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "commit",
+          "details"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "text",
+                  "number",
+                  "date",
+                  "time",
+                  "date_time",
+                  "datetime",
+                  "choice",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "target"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "choice"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "text",
+                  "number",
+                  "date",
+                  "time",
+                  "date_time",
+                  "datetime",
+                  "boolean",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source": false,
+              "emptyState": false,
+              "pagination": false,
+              "details": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "prompt": false,
+              "commit": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "time",
+                  "date_time",
+                  "datetime",
+                  "choice",
+                  "boolean",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "validation": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "text"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "validation": {
+                "properties": {
+                  "minLength": {
+                    "$ref": "#/$defs/count"
+                  },
+                  "maxLength": {
+                    "$ref": "#/$defs/count"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "number"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "validation": {
+                "properties": {
+                  "min": {
+                    "$ref": "#/$defs/bound"
+                  },
+                  "max": {
+                    "$ref": "#/$defs/bound"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "date"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "validation": {
+                "properties": {
+                  "minDate": {
+                    "type": "string",
+                    "pattern": "^(today|[+-][0-9]+[dmy])$"
+                  },
+                  "maxDate": {
+                    "type": "string",
+                    "pattern": "^(today|[+-][0-9]+[dmy])$"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(today|[+-][0-9]+[dmy])$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "call": {
+      "description": "§4.2",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "scenario"
+        },
+        "id": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "header": {
+          "$ref": "#/$defs/inheritHeader"
+        },
+        "in": {
+          "$ref": "#/$defs/inKeys"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "step": {
+      "description": "§4. nextBy, clear and a load mapping are rejected (§17).",
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bodyEntry"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/actionEntry"
+          }
+        },
+        "input": {
+          "$ref": "#/$defs/input"
+        },
+        "next": {
+          "$ref": "#/$defs/identifier"
+        },
+        "call": {
+          "$ref": "#/$defs/call"
+        },
+        "load": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/nonBlank"
+            }
+          ],
+          "description": "§4.3 scalar only; a mapping is rejected"
+        },
+        "image": {
+          "$ref": "#/$defs/image"
+        },
+        "query": {
+          "$ref": "#/$defs/identifier"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "next",
+          "input"
+        ],
+        "properties": {
+          "input": {
+            "required": [
+              "details"
+            ]
+          }
+        }
+      }
+    },
+    "scenarioDocument": {
+      "description": "§3",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "start": {
+          "$ref": "#/$defs/identifier"
+        },
+        "steps": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "header": {
+          "$ref": "#/$defs/header"
+        },
+        "resumable": {
+          "$ref": "#/$defs/boolean"
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    "fragment": {
+      "description": "§8.2",
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonBlank"
+          }
+        },
+        "body": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fragmentBodyEntry"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fragmentActionEntry"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "body"
+          ]
+        },
+        {
+          "required": [
+            "actions"
+          ]
+        }
+      ]
+    },
+    "fragmentDocument": {
+      "description": "§8.2",
+      "type": "object",
+      "properties": {
+        "fragments": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/fragment"
+          }
+        }
+      },
+      "required": [
+        "fragments"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

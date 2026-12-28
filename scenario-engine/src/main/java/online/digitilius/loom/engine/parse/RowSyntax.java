@@ -1,0 +1,50 @@
+/*
+ * Copyright 2026 Stanislav Makarov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package online.digitilius.loom.engine.parse;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Shape of a row written in mapping form, shared by the scenario loader and the fragment loader.
+ * Fragments only check the shape and keep the raw maps for later expansion, so both need the same
+ * rules about which keys a row may carry.
+ */
+final class RowSyntax {
+
+    private static final Set<String> ROW_FIELDS = Set.of("id", "visible", "visibleWhen", "items");
+
+    private RowSyntax() {
+    }
+
+    /**
+     * Rejects unknown row keys and returns the {@code items} list.
+     *
+     * @param rowPath path of the row mapping itself, so messages read as {@code ....row.items}
+     */
+    static List<?> requireItems(Map<String, Object> rowMap, String rowPath) {
+        YamlValues.rejectUnknownKey(rowMap, ROW_FIELDS, rowPath);
+        if (!rowMap.containsKey("items")) {
+            throw new ScenarioParseException(rowPath + ".items is required");
+        }
+        if (!(rowMap.get("items") instanceof List<?> items)) {
+            throw new ScenarioParseException(rowPath + ".items must be a list");
+        }
+        return items;
+    }
+}

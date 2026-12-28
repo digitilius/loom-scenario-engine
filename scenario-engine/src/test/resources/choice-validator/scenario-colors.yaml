@@ -1,0 +1,17 @@
+id: home
+start: pick
+
+steps:
+  pick:
+    next: done
+    body:
+      - row:
+          - text: "Pick a color"
+    input:
+      type: choice
+      target: form.color
+      source: colors
+  done:
+    body:
+      - row:
+          - text: "Done"

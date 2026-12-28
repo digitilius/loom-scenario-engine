@@ -1,0 +1,32 @@
+id: home
+start: welcome
+
+header:
+  - row:
+      - text: "Кафе Loom"
+
+steps:
+  welcome:
+    body:
+      - row:
+          - text: "Добро пожаловать в *демо-кафе* сценариев."
+      - row:
+          - toast: true
+    actions:
+      - row:
+          - button:
+              text: "Меню"
+              action:
+                type: scenario
+                id: catalog
+          - button:
+              text: "Корзина"
+              action:
+                type: scenario
+                id: cart
+                count: true
+          - button:
+              text: "Обновить"
+              action:
+                type: invoke
+                name: refresh

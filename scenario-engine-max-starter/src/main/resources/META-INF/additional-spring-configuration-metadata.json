@@ -1,0 +1,57 @@
+{
+  "groups": [
+    {
+      "name": "loom.max",
+      "type": "online.digitilius.loom.max.starter.MaxProperties",
+      "description": "Max messenger adapter settings."
+    }
+  ],
+  "properties": [
+    {
+      "name": "loom.max.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the Max adapter auto-configuration is active.",
+      "defaultValue": false
+    },
+    {
+      "name": "loom.max.token",
+      "type": "java.lang.String",
+      "description": "Max bot access token (Authorization header)."
+    },
+    {
+      "name": "loom.max.base-url",
+      "type": "java.lang.String",
+      "description": "Max Bot API base URL.",
+      "defaultValue": "https://platform-api2.max.ru"
+    },
+    {
+      "name": "loom.max.mode",
+      "type": "online.digitilius.loom.max.starter.MaxProperties$Mode",
+      "description": "Update transport: long polling or webhook.",
+      "defaultValue": "polling"
+    },
+    {
+      "name": "loom.max.webhook.path",
+      "type": "java.lang.String",
+      "description": "Servlet path for webhook POSTs.",
+      "defaultValue": "/max/webhook"
+    },
+    {
+      "name": "loom.max.webhook.secret",
+      "type": "java.lang.String",
+      "description": "Shared secret expected in X-Max-Bot-Api-Secret."
+    },
+    {
+      "name": "loom.max.max-instances",
+      "type": "java.lang.Integer",
+      "description": "Documentation for LRU cap (application EngineProvider).",
+      "defaultValue": 500
+    },
+    {
+      "name": "loom.max.image-cache-size",
+      "type": "java.lang.Integer",
+      "description": "Max image upload token LRU size.",
+      "defaultValue": 500
+    }
+  ]
+}

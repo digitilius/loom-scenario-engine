@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Only builds on main may populate the shared cache. Pull requests, including
+          # those from forks, read it without writing entries that could evict it.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Build, test and analyse
+        run: >
+          ./gradlew
+          build
+          javadoc
+          jacocoTestReport
+          jacocoTestCoverageVerification
+          spotbugsMain
+
+      - name: Build the quickstart example
+        working-directory: examples/quickstart
+        run: ../../gradlew build
+
+      - name: Build the cafe example
+        working-directory: examples/cafe
+        run: ../../gradlew build
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-reports
+          path: '**/build/reports/jacoco/'
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload SpotBugs reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: spotbugs-reports
+          path: '**/build/reports/spotbugs/'
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,16 @@
+{
+  "properties": [
+    {
+      "name": "scenario.engine.root",
+      "type": "java.lang.String",
+      "defaultValue": "home",
+      "description": "Identifier of the root scenario required during engine bootstrap."
+    },
+    {
+      "name": "scenario.engine.require-root",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether engine bootstrap must fail when the configured root scenario is absent."
+    }
+  ]
+}
