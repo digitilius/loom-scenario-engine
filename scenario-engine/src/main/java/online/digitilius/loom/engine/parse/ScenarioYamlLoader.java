@@ -53,8 +53,8 @@ import java.util.Set;
  * <p>This is the supported entry point for a host that produces definitions itself - a
  * {@link online.digitilius.loom.engine.bootstrap.ScenarioDefinitionContributor} building a
  * scenario from a database row or a template, or a deployment tool validating a document before it
- * is shipped. The {@code load} overloads and the accepted YAML are stable; everything else in this
- * package is engine wiring.</p>
+ * is shipped. The {@code load} overloads and the accepted YAML are stable. Collect-all validation
+ * of documents is {@link ScenarioDocuments}.</p>
  *
  * <p>Every failure is a {@link ScenarioParseException} naming the document and the path inside it.
  * A loader instance is not thread-safe: create one per load or confine it to one thread.</p>
@@ -129,39 +129,55 @@ public final class ScenarioYamlLoader {
     }
 
     /**
-     * Collects every issue of one scenario document. Package-private until the public facade lands.
+     * Collects every issue of one scenario document. Used by {@link ScenarioDocuments} and tests.
      * {@link #load} stays fail-fast and still throws on the first issue.
      */
     ValidationReport collectFromString(String yamlContent) {
-        if (yamlContent == null || yamlContent.isBlank()) {
-            ParseContext ctx = ParseContext.collect(STRING_SOURCE);
-            ctx.fail(DiagnosticCode.YAML_ROOT, STRING_SOURCE, STRING_SOURCE + ": scenario YAML must not be blank");
-            return ctx.report();
-        }
-        return collect(
-                new java.io.ByteArrayInputStream(
-                        yamlContent.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                STRING_SOURCE);
+        return collectDocumentFromString(yamlContent, STRING_SOURCE).report();
     }
 
     /**
      * Collects every issue of one scenario document named {@code source}.
      */
     ValidationReport collect(InputStream in, String source) {
+        return collectDocument(in, source).report();
+    }
+
+    ParsedDocument collectDocumentFromString(String yamlContent, String source) {
+        String label = source == null || source.isBlank() ? STRING_SOURCE : source;
+        if (yamlContent == null || yamlContent.isBlank()) {
+            ParseContext ctx = ParseContext.collect(label);
+            ctx.fail(DiagnosticCode.YAML_ROOT, label, label + ": scenario YAML must not be blank");
+            return new ParsedDocument(ctx.report(), null);
+        }
+        return collectDocument(
+                new java.io.ByteArrayInputStream(
+                        yamlContent.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                label);
+    }
+
+    ParsedDocument collectDocument(InputStream in, String source) {
         ParseContext ctx = ParseContext.collect(source);
         Object loaded;
         try {
             loaded = yaml.load(in);
         } catch (YAMLException ex) {
             ctx.add(ScenarioYamlFactory.invalidYaml(source, ex));
-            return ctx.report();
+            return new ParsedDocument(ctx.report(), null);
         }
         if (!(loaded instanceof Map<?, ?> raw)) {
             ctx.fail(DiagnosticCode.YAML_ROOT, source, source + ": scenario YAML root must be a mapping");
-            return ctx.report();
+            return new ParsedDocument(ctx.report(), null);
         }
-        parseScenario(ctx, YamlValues.castMap(raw), source);
-        return ctx.report();
+        ScenarioDefinition definition = parseScenario(ctx, YamlValues.castMap(raw), source);
+        return new ParsedDocument(ctx.report(), definition);
+    }
+
+    /**
+     * Collect-all parse of one document. {@code definition} is present when {@code id},
+     * {@code start}, and {@code steps} could be read, even if other issues were recorded.
+     */
+    record ParsedDocument(ValidationReport report, ScenarioDefinition definition) {
     }
 
     private ScenarioDefinition parseScenario(ParseContext ctx, Map<String, Object> root, String source) {
@@ -206,7 +222,9 @@ public final class ScenarioYamlLoader {
             validateToastSlots(
                     ctx, parsedHeader.rows(), entry.getValue().body(), source + ": steps." + entry.getKey());
         }
-        if (ctx.hasErrors() || id == null || start == null || !stepsUsable) {
+        // Fail-fast already threw on the first issue. Collect keeps a definition whenever the
+        // document is structurally usable so L2 can still check call targets.
+        if (id == null || start == null || !stepsUsable) {
             return null;
         }
         return new ScenarioDefinition(id, start, resumable, parsedHeader.rows(), parsedHeader.image(), Map.copyOf(steps));

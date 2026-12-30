@@ -121,6 +121,8 @@ class DiagnosticTypesTest {
         assertTrue(warningsOnly.ok());
         assertTrue(ValidationReport.success().ok());
         assertEquals(List.of(), ValidationReport.success().issues());
+        assertTrue(report.toJson().contains("\"dsl\":\"2.2\""));
+        assertTrue(warningsOnly.toJson().contains("\"severity\":\"warning\""));
     }
 
     @Test

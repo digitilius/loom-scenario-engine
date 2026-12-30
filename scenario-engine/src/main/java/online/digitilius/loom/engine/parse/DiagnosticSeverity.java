@@ -19,8 +19,8 @@ package online.digitilius.loom.engine.parse;
 import java.util.Locale;
 
 /**
- * Severity of one {@link ValidationIssue}. Wire values are the lowercase names {@code error} and
- * {@code warning}. A warning does not make a {@link ValidationReport} fail.
+ * Public stable API. Severity of one {@link ValidationIssue}. Wire values are the lowercase names
+ * {@code error} and {@code warning}. A warning does not make a {@link ValidationReport} fail.
  */
 public enum DiagnosticSeverity {
     ERROR,

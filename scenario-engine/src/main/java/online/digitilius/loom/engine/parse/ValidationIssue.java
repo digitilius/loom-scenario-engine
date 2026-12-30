@@ -20,8 +20,8 @@ import java.io.Serializable;
 import java.util.Objects;
 
 /**
- * One diagnostic record. JSON fields are {@code code}, {@code severity}, {@code source},
- * {@code pointer}, {@code message}, and {@code hint}.
+ * Public stable API. One diagnostic record. JSON fields are {@code code}, {@code severity},
+ * {@code source}, {@code pointer}, {@code message}, and {@code hint}.
  *
  * @param code stable catalog code
  * @param severity {@link DiagnosticSeverity#ERROR} or {@link DiagnosticSeverity#WARNING}

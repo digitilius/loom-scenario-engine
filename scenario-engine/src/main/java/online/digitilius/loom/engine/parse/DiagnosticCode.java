@@ -17,7 +17,7 @@
 package online.digitilius.loom.engine.parse;
 
 /**
- * Stable diagnostic codes for DSL 2.2 load and validation failures.
+ * Public stable API. Diagnostic codes for DSL 2.2 load and validation failures.
  *
  * <p>The constant name is the wire {@code code}. Codes are not localized. One code names one
  * class of violation; the document node sits in {@code pointer} and the detail in {@code message}.
