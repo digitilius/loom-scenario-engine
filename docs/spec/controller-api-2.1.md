@@ -12,7 +12,7 @@ Java-side companion to the [Loom Scenario DSL 2.2 draft](scenario-dsl-2.2.md) (h
 
 | Marker | Meaning |
 |--------|---------|
-| **[CURRENT]** | Exists in the engine today (baseline `telegram-message-formatting`, 7c6906c) |
+| **[CURRENT]** | Exists in the engine on `main` today |
 | **[TARGET]** | Required by 2.1, not yet implemented |
 | **[REMOVED]** | Exists today, not part of 2.1 |
 
@@ -546,7 +546,7 @@ Facts found in the code that are not covered by the spec. They do not change the
 > controller guide has since been updated; use `docs/controllers.md` as the
 > source of truth for hosts.
 
-Compared with the code at 7c6906c. `docs/controllers.md` is not modified by this document.
+Compared with the engine when this appendix was written. `docs/controllers.md` is not modified by this document.
 
 | # | `docs/controllers.md` | Code | Kind |
 |---|----------------------|------|------|

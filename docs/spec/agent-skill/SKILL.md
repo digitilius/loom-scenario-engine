@@ -7,15 +7,6 @@ description: Use when writing or editing Loom Scenario Engine YAML descriptors (
 
 Details live in `docs/spec/`: `scenario-dsl-2.2.md` (the DSL 2.2 draft, cited as §N), `scenario-dsl-2.2.schema.json` (the schema), and `controller-api-2.1.md` (the Java API: annotations, handler signatures, results, loaders, commit handlers, errors). Public English guides: `docs/scenario-dsl.md`, `docs/controllers.md`.
 
-## Implementation status (read first)
-
-The spec describes the 2.1 target. On the engine baseline (branch `telegram-message-formatting`), these are **spec-target, NOT yet implemented**:
-- **[TARGET] `load` as a render-time overlay:** runs on every render, memoized per dispatch, never persisted, invisible to handlers. Baseline: runs once on enter and writes into the context.
-- **Buffered `commit` with a typed value parameter:** the value is NOT written to `target`; bootstrap and hot deploy check the handler signature and reject `invoke` of value-parameter actions.
-- **[TARGET] Errors are toasts:** `fail(msg)` shows a toast, exceptions show a generic toast, and `error.message` is never written.
-- **[PARTIAL] Load-time rejection of keys outside 2.1** (spec §17). Step `nextBy`, step `clear`, and `action.type: set` are load errors (issue #6). Other legacy keys called out in §17 may still load until their issues land.
-- **`visibleWhen` presence only.** The engine accepts `{ key, filled|empty: <boolean> }`: `false` selects the opposite presence test, a null flag means `true` and warns once. `eq`/`neq`/`isTrue`/`isFalse` are load errors. Operand form `{ filled: k }` / `{ empty: k }` and `visible`+`visibleWhen` exclusivity are spec targets, not implemented yet. Visibility groups are not in the DSL.
-
 ## Hard rules (the boundary, §1)
 
 1. **YAML declares structure and bindings only:** steps, rows, items, inputs, static edges (`next`, `goto`), and the names of actions, loaders, choice providers, enums, and message keys.

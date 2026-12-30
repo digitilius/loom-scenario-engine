@@ -3,18 +3,12 @@
 | | |
 |--|--|
 | DSL version | 2.2 |
-| Status | Draft (normative target) |
-| Engine baseline | `digitilius/loom-scenario-engine` |
+| Status | Normative specification |
+| Repository | `digitilius/loom-scenario-engine` |
 | Decisions | GitHub issues #8 and #9 (2026-10-09) |
 | Scope | Scenario YAML documents, fragment documents, and the engine behaviour they bind to |
 
-This file is the DSL 2.2 draft normative target. It is not a description of
-the engine. The implemented reference is DSL 2.1:
-[../scenario-dsl.md](../scenario-dsl.md).
-
-The implementation-status notes in this draft were not re-audited
-against later engine changes. A block marked `Implementation status` is still target behaviour that may differ from
-the code.
+This file is the normative specification for DSL 2.2. Phase 0 aligns the parser, JSON Schema, and the [Scenario DSL reference](../scenario-dsl.md) to this document. Until that migration finishes, the reference guide may still describe DSL 2.1 behaviour on `main`.
 
 ## 0. Conventions
 
@@ -24,11 +18,11 @@ the code.
 
 0.3. *Load error* means a `ScenarioParseException` raised while a document is loaded, bootstrapped, or hot-deployed. *Runtime error* means a `ScenarioRuntimeException` raised while a session is being dispatched, unless another class is named.
 
-0.4. Message patterns are quoted verbatim from the engine. `<path>` is the dotted document path, prefixed by the source label (for example `scenarios/home.yaml: steps.ask.input`). Other `<...>` tokens are placeholders.
+0.4. Human-readable message patterns are quoted verbatim from the engine where fixed strings apply. `<path>` is the dotted document path in those messages, prefixed by the source label (for example `scenarios/home.yaml: steps.ask.input`). Other `<...>` tokens are placeholders. Structured validation and bootstrap diagnostics carry an RFC 6901 JSON Pointer (`pointer`) identifying the node; the dotted path may still appear inside `message`.
 
-0.5. A block marked `> Implementation status:` describes target behaviour that differs from the engine on the baseline branch. Everything not so marked describes the baseline behaviour.
+0.5. Rules in this document describe DSL 2.2. The running engine may lag during Phase 0 migration; where behaviour still differs, [../scenario-dsl.md](../scenario-dsl.md) documents what ships on `main` until parity is complete.
 
-0.6. Proposed extensions (visibility groups, `url`/`share` actions, quiz answers, `@Guard`, generated step constants) and stable error codes are not part of this specification. They are tracked in a separate RFC.
+0.6. Proposed extensions (visibility groups, `url`/`share` actions, quiz answers, `@Guard`, generated step constants) are not part of this specification. They are tracked in a separate RFC. Stable diagnostic `code` values, JSON Pointer `pointer`, collect-all validation, and `hint` text are part of the Phase 0 core contract.
 
 ## 1. Boundary rule
 
@@ -127,9 +121,6 @@ load: wishesList
 ```
 
 `load` is a non-blank identifier. It MUST match exactly one `@ScenarioLoad("<name>")` method. Only the scalar form is defined.
-
-> Implementation status: the mapping `{ name, scope: global|local }` is rejected (`<path> must be a string`).
-
 Loader method contract:
 - A loader is a Spring bean method annotated `@ScenarioLoad(value)`.
 - It takes exactly one `LoaderContext` parameter. The context reads keys by the handler rule of §14.2 (`step → scenario → session`) and is read-only.
@@ -175,9 +166,6 @@ Bootstrap errors:
 - `Loader <class>#<method> must accept LoaderContext`
 - `Loader <class>#<method> must return Map`
 - `Load not found: name=<name> scenario=<id> step=<step>`
-
-> Implementation status: implemented (issue #9). The loader runs at render time with a per-dispatch memoized overlay; failures emit the generic error toast and `ScenarioDiagnostics` (`LOADER`) without writing `error.message` or skipping `@OnStepEnter`. Only scalar `load: <name>` is accepted.
-
 ## 5. Step lifecycle
 
 5.1. **Enter.** A step is entered when it becomes the current step of a frame: at the scenario start, by `goto`, or by `next`. A return from a child does NOT enter the calling step; it resumes it (§5.7.2). On enter, the step scope is empty (§14). Entering is a one-time initialisation and runs these phases in order:
@@ -191,9 +179,6 @@ Bootstrap errors:
 4. **Call.** If `call` is declared, the step is suspended and the child scenario is pushed (§4.2, §5.7.1).
 
 Step enter does NOT invoke the loader (§4.3).
-
-> Implementation status: step enter no longer runs `load` (§4.3). Step `clear`, step `nextBy`, and action `type: set` are rejected at load (§17, issue #6). An enter-hook `FAIL` on the baseline still stores `error.message` instead of emitting a toast. A return from a child re-enters the calling step on the baseline (§5.7.2).
-
 5.2. **Render.** Every dispatch ends with one render of the current frame, after all state changes of that dispatch. A render:
 
 1. evaluates the step's loader, if declared, into the overlay (memoized per dispatch, §4.3);
@@ -217,9 +202,6 @@ Constraints:
 5.6. **Leave.** Every transition that leaves the current step dispatches `@OnStepExit` exactly once before navigating. This covers goto or `next` to another step, complete, exit, and cancel. Leaving clears the step scope. A call does not leave the step: it suspends it and runs no exit hook (§5.7.1).
 - A `FAIL` from the exit hook vetoes the transition, emits the error toast (§5.10), and leaves the user on the step.
 - `goto` to the current step does not leave it and runs neither hook.
-
-> Implementation status: the baseline also dispatches `@OnStepExit` before a call, and its `FAIL` vetoes the call.
-
 5.7. **Call and return.** A child scenario works like a BPMN call activity: it runs in its own frame, isolated from the caller, and data crosses the boundary only by explicit mappings.
 
 5.7.1. **Call.** A frame pushes a child through a step `call` (§4.2), a `scenario` action (§12), `details` (§13.10), or a controller `CALL` result. The calling step is *suspended*: it is not left, `@OnStepExit` is not dispatched, and its step scope is kept. The child frame starts with empty `step` and `scenario` scopes. The in-mapping then writes into the child's `scenario` scope:
@@ -247,9 +229,6 @@ If the caller's controller declares a matching `@OnReturn` handler (API §3), it
 5.7.3. **Out-mapping.** `complete(data)` is the only way to return data; `exit` returns none. A child controller MAY declare its returned keys (`@ScenarioController(returns = …)`, API §1); then a key outside the declaration is a runtime error: `Scenario <id> returned undeclared key <key>; declared: [<keys>]`. Writes into the child's own `step` or `scenario` scope in a `complete` or `exit` result are a runtime error (§14.4).
 
 5.7.4. **Propagation.** "The caller frame exits/completes too" applies the same transition to the caller as if its controller had returned `exit()` or `complete(data)`, including `@OnStepExit` of the calling step, the return to its own caller, and §5.9 for the root.
-
-> Implementation status: resume after return is implemented (`@OnReturn`, defaults per §5.7.2); a step `call` without `next` propagates a child `complete(data)` to the parent. YAML `in:` on `call`, `scenario` actions, and `details` is implemented (§5.7.1). Declared `@ScenarioController(returns)` is enforced at `complete(data)` (§5.7.3). Local patches on `complete`/`exit` are discarded silently. Writes that target the completing frame's own `step` or `scenario` scope in a `complete` or `exit` result are not yet rejected (§14.4).
-
 5.8. **Bounds.** Each bound below raises a runtime error:
 
 | Bound | Error |
@@ -282,9 +261,6 @@ Rules:
 - The generic error toast never shows exception text. Its text is the message key `scenario.error.generic`, resolved through the host `ScenarioMessageResolver` for the render locale, like `scenario.input.parse-error`. When the key is unresolved, the engine falls back to `Something went wrong. Please try again.`. A host overrides or localises it in its message source, for example `scenario.error.generic=Что-то пошло не так. Попробуйте ещё раз.`.
 - The engine MUST NOT write `error.message`. That key is not part of the DSL contract. A host MAY maintain its own keys.
 - Developer errors are not toasts. Load errors (`ScenarioParseException`) and the runtime errors of §16 propagate to the host.
-
-> Implementation status: the baseline writes global `error.message` for `fail`, exit veto, enter `FAIL`, loader failure, unknown action, parse failure, and validation failure, and it emits no toast for a `FAIL`. A handler exception becomes a `FAIL` whose text names the handler method. There is no generic error toast.
-
 ## 6. Header
 
 6.1. Each `header` entry MUST be a mapping with exactly one key: `row`, `fragment`, or `image`. Otherwise: `<path> must contain exactly one key: row, fragment, or image`.
@@ -302,9 +278,6 @@ A fragment reference in a header expands the fragment's `body`.
 - the nearest declared header image wins;
 - nothing is copied into the child: its scopes start as in §5.7.1;
 - the ancestor header rows resolve keys in their ancestor frame: overlay of that frame (§4.3.3) → its `step` scope (the suspended calling step) → its `scenario` scope → `session`. The ancestor overlay comes from that frame's calling-step loader, evaluated at most once per dispatch. A failure of that loader is handled as in §4.3.5, and the rows render without that overlay.
-
-> Implementation status: the baseline copies the whole parent local context into the child, including `__ui.visible.*` and input targets, and has no overlay.
-
 `header` on these elements accepts only `inherit`.
 
 ## 7. Rows
@@ -351,9 +324,6 @@ Rules:
 - Exactly one of `filled` and `empty` MUST be present, and no other key is allowed. Errors: `<path> must contain exactly one operator`, `<path> has unknown key: <key>`.
 - A key is filled when its resolved value (§14.2, render-time reads) is non-null and its string form is non-blank.
 - `visibleWhen` is accepted on mapping-form rows (body, header, actions) and on buttons (§11). It is not accepted on fragment references.
-
-> Implementation status: the engine uses `{ key: <key>, <operator>: <value> }`. `filled: true` is filled and `filled: false` is empty; `empty: true` is empty and `empty: false` is filled. A null `filled:` or `empty:` means `true` and logs one warning per path. `eq`, `neq`, `isTrue`, and `isFalse` are rejected at load (§17). Target: the operand form above (without a separate `key` field). Visibility groups are not part of the DSL.
-
 7.2.2. Effective visibility of an identified row or button is resolved in this order:
 
 1. A `step` scope value `__ui.visible.<id>` written by a controller (§14.3). It MUST be a `Boolean`; any other value fails rendering with `IllegalStateException`: `Visibility override __ui.visible.<id> must be Boolean, got <type>`.
@@ -361,9 +331,6 @@ Rules:
 3. Otherwise `visible`.
 
 A row or button MUST NOT declare both `visible` and `visibleWhen`. Declaring both is a load error (§15): `<path> declares both visible and visibleWhen; use one of them`. Use `visibleWhen` for a presence test, `visible` for a static default, and `__ui.visible.<id>` for a decision by value.
-
-> Implementation status: the baseline accepts both, and `visibleWhen` silently wins over `visible` (`RowVisibility.isVisible`).
-
 7.2.3. Hidden rows produce no output. An action row whose buttons are all hidden is omitted.
 
 ## 8. Fragments
@@ -501,9 +468,6 @@ Errors:
 - `Unsupported item type at <path>: <key>`
 
 Action rows contain only buttons. A document contains no inert elements.
-
-> Implementation status: the baseline accepts `text` in action rows and renders nothing for it.
-
 Consecutive inline items (`text`, `message`, non-quote `field`, `separator`) of one row render as one line. `markdown`, `quote`, `pre`, and quote-style fields break the line.
 
 ### 10.2 `text`
@@ -615,9 +579,6 @@ The legacy `command` key is rejected: `<path>.command is not supported; use acti
 - a button shows it through `textKey` + `args: [ { ref: <key> } ]` (§11); a field shows it through `field.source` (§10.4) or label `args`.
 
 `count` on any action is rejected at load with `<path> has unknown field: count` (§2.4, §17).
-
-> Implementation status: the baseline accepts `count: true` on `scenario` and `invoke` and appends ` (n)` from a `Countable` bean. The corpus does not use it.
-
 12.4. Feedback on `invoke`. Feedback is emitted only on a successful invoke. Feedback returned by the controller overrides YAML feedback.
 
 | `toast` key | Type | Required | Default |
@@ -681,9 +642,6 @@ Text-input outcomes:
 - Blank text input leaves state unchanged.
 - A parse failure emits an error toast with the resolved `scenario.input.parse-error` text (fallback `Invalid input`) (§5.10).
 - A validation failure emits an error toast with the resolved validation key (for example `scenario.input.validation.text.maxLength`).
-
-> Implementation status: the baseline stores these texts in global `error.message` (the validation key unresolved) and resets it to `""` on an accepted text input.
-
 Choice and boolean outcomes: a value outside the valid set is ignored, and the step re-renders.
 
 For a stored `text` input, the engine also writes `<target>.entities` into the same scope as `target`. It holds the adapter-supplied entity JSON or an empty string.
@@ -691,9 +649,6 @@ For a stored `text` input, the engine also writes `<target>.entities` into the s
 ### 13.3 Filled values and interaction mode
 
 13.3.1. A key is *filled* when its resolved value (§14.2) is non-null and its string form is non-blank. Resolution takes the first scope that *contains* the key, so a blank value in a nearer scope makes the key not filled, even when a farther scope holds a filled value.
-
-> Implementation status: the baseline has two scopes, local and global. `ContextHelper.isFilled` checks whether the local value is filled and, if not, whether the global value is filled. It uses this for interaction mode, filled-input skip, `hideWhenEmpty`, prefill selection, and single-option auto-select. Value reads and `visibleWhen` already use first-contains resolution.
-
 13.3.2. Interaction mode:
 
 | Condition | Mode |
@@ -848,9 +803,6 @@ Rules:
 - `page` is a `step` scope key holding a zero-based index. `<page>.current` (one-based) and `<page>.total` are written into the overlay at render (§14.3).
 - A missing or invalid page size falls back to 5.
 - The total comes from `ChoiceOptionsResolver.count`.
-
-> Implementation status: the baseline keeps the page key, `.current`, and `.total` in the global context; a page key in the local context blocks paging.
-
 ### 13.10 Details
 
 `details: <scenario>` or `{ scenario, as?, in?, header? }`.
@@ -863,9 +815,6 @@ Rules:
 | `header` | `{ inherit: boolean }` | `inherit: false` | §6.3 |
 
 After a valid selection, the engine calls the child and writes the selected value into the child's `scenario` scope under `as` (§5.7.1). The value is NOT written into any scope of the calling frame, so the list keeps its interaction mode after the return.
-
-> Implementation status: the baseline loads `as` and accepts deprecated `globalTarget` with a load-time warning; both keys on the same `details` block are rejected. After selection the child `scenario` scope is seeded under `as` (or legacy `globalTarget`) or the input `target`. `globalTarget` is rejected in DSL 2.1 (§17). `details.in` is not loaded yet.
-
 `details` excludes step `next` and `commit`.
 
 ### 13.11 Boolean
@@ -929,15 +878,10 @@ The overlay is visible only to render-time readers. Controller handlers (`@OnSte
 
 The runtime error is `Patch on a frame that is being removed at scenario <id> step <step>; use complete(data) or setSession`.
 
-14.5. **Declarations.** A key MAY be declared in Java as a `ContextKey<T>` with a scope and a type (API §7.2). The engine discovers the declarations at startup by scanning the application's packages for `static final ContextKey` fields (API §7.2). A declared key is written only with a value of its type, otherwise `IllegalArgumentException`: `Context key <name> expects <type>, got <class>`. Two declarations of one name with a different scope or type are a load error: `Context key <name> declared with conflicting scope or type: <a>, <b>`. Declaration is optional in 2.1; undeclared keys follow §14.4.
-
-> Implementation status: declarations become mandatory before 1.0.
-
+14.5. **Declarations.** A key MAY be declared in Java as a `ContextKey<T>` with a scope and a type (API §7.2). The engine discovers the declarations at startup by scanning the application's packages for `static final ContextKey` fields (API §7.2). A declared key is written only with a value of its type, otherwise `IllegalArgumentException`: `Context key <name> expects <type>, got <class>`. Two declarations of one name with a different scope or type are a load error: `Context key <name> declared with conflicting scope or type: <a>, <b>`. Declaration is optional in 2.2; undeclared keys follow §14.4.
 14.6. **Persistence.** A context value MUST be one of: `String`, `Boolean`, `Integer`, `Long`, `Double`, `BigDecimal`, `LocalDate`, `LocalTime`, `LocalDateTime`, `Instant`, an `enum`, or a `List` or `Map<String, …>` of these. Writing another type fails at the write: `IllegalArgumentException`: `Unsupported context value type <class> for key <key>`. The engine encodes each value with its type (`ContextCodec`, API §7.4), so a store returns the same Java types it was given.
 
 14.7. A persisted step id that no longer exists in the definition is a runtime error: `Unknown step <id> in scenario <s>; persisted state no longer matches the definition and the host must clear it`.
-
-> Implementation status: the baseline has two scopes, a frame-local context and a session-wide global context, and no step scope. The engine writes the page keys and the `details` selection into the global context. Header inheritance copies the parent local context. Patches cannot remove keys. `FileScenarioStore` uses a plain Jackson `ObjectMapper` and does not preserve value types. There are no declarations and no type checks.
 
 ## 15. Bootstrap validation
 
@@ -949,13 +893,13 @@ The following MUST fail before a definition is published (startup or hot deploy)
 | Choice `source` provider not registered | load error |
 | `load` name not registered | `Load not found: name=<n> scenario=<s> step=<st>` |
 | `commit` action not resolvable | `Commit action not found: name=<n> scenario=<s> step=<st>` |
-| Commit handler without exactly one value parameter of the type in §13.5.2; value-parameter action referenced by `invoke` | load error (message to be defined) |
+| Commit handler without exactly one value parameter of the type in §13.5.2 | `Commit handler <class>#<method> must declare exactly one value parameter of type <expected> for input type <type>: scenario=<s> step=<st>` |
+| Value-parameter action referenced by `invoke` | `Invoke action <name> references value-parameter handler <class>#<method>: scenario=<s> step=<st>` |
 | `call.id` not registered (after all contributors are registered) | load error |
+| `scenario` action `id` not registered (after all contributors are registered) | load error (planned; today only `call` and `details` targets are checked at bootstrap) |
 | A row or button declares both `visible` and `visibleWhen` (§7.2.2) | `<path> declares both visible and visibleWhen; use one of them` |
 | Two `ContextKey` declarations of one name with a different scope or type (§14.5) | `Context key <name> declared with conflicting scope or type: <a>, <b>` |
 | Model validation of programmatic definitions (blank id/start, dangling `start`/`next`/`goto`, toast placeholder limits, misplaced `button`/`poll`/`quiz`, `next` with `details`) | load error |
-
-> Implementation status: hot deploy runs the same checks as startup, including `load` names, `commit` action resolution, commit handler signatures, and rejecting `invoke` of value-parameter handlers.
 
 ## 16. Runtime error summary
 
@@ -975,9 +919,9 @@ The following MUST fail before a definition is published (startup or hot deploy)
 
 ## 17. Rejected constructs
 
-A 2.1 loader MUST reject the following keys and forms. None of them is part of the DSL.
+A 2.2 loader MUST reject the following keys and forms. None of them is part of the DSL.
 
-| Construct | Load error | 2.1 equivalent |
+| Construct | Load error | Replacement |
 |-----------|------------|----------------|
 | step `nextBy` | `<path> has unknown field: nextBy` | `input.commit` handler returning `gotoStep` (§13.5) |
 | action `type: set` | `<path> has unknown action type: set` | `type: invoke`, handler returning `stay()` with a patch (§4.3.6) |
@@ -991,8 +935,6 @@ A 2.1 loader MUST reject the following keys and forms. None of them is part of t
 | `load` mapping | `<path> must be a string` | `load: <name>` (§4.3) |
 | `button.command` | `<path>.command is not supported; use action` | `button.action` (§11) |
 
-> Implementation status: step `nextBy`, step `clear`, and action `type: set` are rejected at load (issue #6). `visibleWhen` `eq` / `neq` / `isTrue` / `isFalse` are rejected at load. The baseline still accepts the other rows in this table except `button.command` and the rejected value operators.
-
 ## 18. Versioning
 
 18.1. The DSL version changes when accepted YAML, defaults, or stable runtime semantics change. An additive change MAY raise the minor version; any other change ships notes in `CHANGELOG.md`.
@@ -1001,8 +943,8 @@ A 2.1 loader MUST reject the following keys and forms. None of them is part of t
 
 | Version | Change |
 |---------|--------|
-| 2.2 | Draft target formerly labeled 2.1. Whole-string format on emptyState and pagination labels is part of implemented 2.1, not a 2.2 delta. |
-| 2.1 | `format` on `text`, `message`, `input.prompt`; `field.valueStyle` (default `plain`); `visibleWhen` (`filled`/`empty`); render-time `load`; buffered `input.commit` with a typed parameter; choice `source.enum`/`source.options`; user-facing errors as toasts, `error.message` not written; action `count` and the `Countable` SPI removed; context model with `step`, `scenario`, and `session` scopes, `in` / `details.as` mappings, return without re-enter, typed persistence (#11). |
+| 2.2 | This specification: operand `visibleWhen`; render-time `load` with non-persisted overlay; toast-based user errors (`error.message` not written); `step` / `scenario` / `session` scopes; `in` and `details.as`; return resumes the caller; buffered `commit` with typed handlers; `action.count` and `Countable` removed; stable diagnostic codes and JSON Pointer paths. Whole-string `format` on `emptyState` and pagination labels is unchanged from 2.1. |
+| 2.1 | Previous contract, documented in [../scenario-dsl.md](../scenario-dsl.md) until Phase 0 migration completes: legacy `visibleWhen` shape, enter-time `load` into context, `error.message`, local/global scopes, `count` / `Countable`, and forms listed in §17. |
 | 2.0 | Strict YAML: unknown and repeated keys, non-string identifiers, quoted or fractional numbers, unquoted date boundaries rejected; `goto` validated at load; pinned loader limits. |
 | 1.7 | Inline markup; `quote` and `pre` items. |
 
@@ -1032,27 +974,27 @@ Resolved:
 - Q8: removed constructs rejected (§17).
 - Q11: `plain` default (§10.4).
 - `field.boolean` bare `yes`/`no` keys are normalised (§2.6.1, §10.4).
-- Q12: stable error codes deferred to the RFC.
+- Q12: stable diagnostic `code` values, JSON Pointer `pointer`, collect-all validation, and `hint` text are part of the Phase 0 core contract (§0.6).
 - Q13: `nextBy` removed (rejected at load; issue #6).
-- Q16: `error.message` is not part of 2.1 (§5.10).
+- Q16: `error.message` is not part of 2.2 (§5.10).
 - Q17: an action with a value parameter cannot be referenced by `invoke` (§13.5.2).
 - Q18: render-time reads resolve overlay → `step` → `scenario` → `session` (§14.2). Loaders cannot override `target`, `<target>.entities`, or `__ui.*` (§4.3.4).
-- Q5: one read rule for all readers, including presence tests. Resolution takes the first source that *contains* the key, so a blank value in a nearer scope hides a filled one in a farther scope (§13.3.1, §14.2). This fixes finding #1 of issue #11; the baseline differs.
+- Q5: one read rule for all readers, including presence tests. Resolution takes the first source that *contains* the key, so a blank value in a nearer scope hides a filled one in a farther scope (§13.3.1, §14.2).
 - Q6: declaring both `visible` and `visibleWhen` on one row or button is a load error (§7.2.2, §15, §17).
 - Q19: the overlay is visible to render-time readers, including `ChoiceProvider` during the render, and invisible to controller handlers (§14.2).
 - Action `count` and the `Countable` SPI are removed; counters come from a `load` provider and button `args` (§12.3, §17).
 
-- Q9: hot deploy MUST run the startup checks of §15. Fact: the baseline hot deploy does not validate `load` and `commit` names (§15).
+- Q9: hot deploy MUST run the startup checks of §15.
 - Q10: enum sources are validated at startup and at hot deploy (fact, `ChoiceSourceValidator` → `EnumChoiceSources.validate`).
 - Q15: inert `text` in action rows is rejected at load (§10.1, §17).
 - Q20: the generic error toast uses key `scenario.error.generic` with English fallback; hosts localise it (§5.10).
 - Q21: a commit handler for a choice over `source.enum` MAY take the enum type; `String` remains valid (§13.5.2).
-- Q22: a commit handler receives only the value; no entities in 2.1 (§13.5.2).
+- Q22: a commit handler receives only the value; no entities in 2.2 (§13.5.2).
 - Q23: inherited header rows read their ancestor frame's overlay (§4.3.3, §6.3).
 
 Context model (accepted):
 - Q24: resolved by scoping. A `details` selection is written only into the child (§13.10), so the list never reads it back. `globalTarget` is rejected (§17).
-- Keys are declared in Java with `ContextKey<T>`, optional in 2.1, mandatory by 1.0 (§14.5).
+- Keys are declared in Java with `ContextKey<T>`, optional in 2.2, mandatory by 1.0 (§14.5).
 - `step` writes of a navigating result land in the target step (§14.4).
 - `EXITED` from a pure call step exits the caller too (§5.7.2).
 - The current object is passed explicitly into children; it is not kept in `session` (§14).
@@ -1060,31 +1002,3 @@ Context model (accepted):
 - `withLocal`, `withGlobal`, and `globalTarget` are removed without aliases (§17, API §14).
 
 No open questions remain.
-
-## Appendix B. Implementation status index
-
-| § | Target behaviour | Baseline |
-|---|------------------|----------|
-| 4.3 | `load` is scalar only; runs on every render; side-effect free; memoized per dispatch; non-persisted overlay; failure → toast and diagnostics | Runs once on enter, before `@OnStepEnter`; writes to the global or local context and persists; failure → `error.message` and the enter hook is skipped; `{name, scope}` form accepted |
-| 5.1 | Enter = `@OnStepEnter` only; enter `FAIL` → toast | `clear` and `load` run first; `FAIL` → `error.message` |
-| 5.10 | User-facing errors are toasts; generic toast for exceptions; no `error.message` | `error.message` written; no toast on `FAIL` |
-| 7.2.1 | `{ filled: <key> }` / `{ empty: <key> }` only | `{ key, filled\|empty: boolean }`; `false` selects the opposite presence test; null means `true` and warns; `eq`/`neq`/`isTrue`/`isFalse` rejected at load |
-| 7.2.2 | `visible` + `visibleWhen` on one element is a load error | Accepted; `visibleWhen` wins |
-| 5.6 | A call suspends the step; no `@OnStepExit` | Exit hook runs before a call and may veto it |
-| 5.7 | Return resumes the calling step; `@OnReturn`; defaults per step kind; `in`; declared `returns` | Calling step re-entered; data merged into local; patches on `complete`/`exit` lost; YAML `in:` implemented; declared `returns` not implemented |
-| 6.3 | Inherited header rows read the ancestor frame (overlay, step, scenario); nothing copied | Parent local context copied; no overlay |
-| 10.1 | `text` in action rows rejected | Accepted; renders nothing |
-| 12.3 | `count` on actions rejected; no `Countable` | `count: true` accepted on `scenario`/`invoke`; `Countable` appends ` (n)` |
-| 13.5.3 | Commit-result toast/sticker applied as for `invoke` | Implemented |
-| 10.4 | `valueStyle` default `plain`; labels parsed only for non-plain styles | Default `plain`; labels parsed only when the style is not `plain` |
-| 13.2 | Parse and validation errors → toast | `error.message` written and reset on accepted text |
-| 13.3 | A `commit` input is always awaiting; *filled* uses the §14.2 resolution | Implemented |
-| 13.4 | Skip only for inputs without `commit` | Implemented (no skip for `commit`) |
-| 13.5 | Buffered: value not written; typed value parameter; signature checks at bootstrap; no `commit` on `none` | Implemented |
-| 13.8.4 | No auto-select with `commit` | Implemented |
-| 13.9 | Page key in `step`; `.current`/`.total` in the overlay | All three in global |
-| 13.10 | `details.as`; selection written only into the child | `globalTarget`; selection written to global; parent target set to `""` |
-| 14 | `step` / `scenario` / `session` scopes; write rule; `unset`; declarations; typed persistence | `local` / `global`; no removal; no types |
-| 14.2 | Overlay → `step` → `scenario` → `session`; one first-contains rule for all readers, including presence tests | No overlay; two scopes; presence tests other than `visibleWhen` use first-filled |
-| 15 | Hot deploy runs all startup checks | Implemented (includes `load`/`commit` and signatures) |
-| 17 | Removed constructs rejected at load | Accepted |
