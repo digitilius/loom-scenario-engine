@@ -138,7 +138,7 @@ ControllerResult afterDetails(ReturnContext ctx) {
 
 ## 4. `ControllerResult`
 
-4.1. **[CURRENT]** `record ControllerResult(Kind kind, String target, Map completeData, String failMessage, Map globalPatch, Map localPatch, Toast toast, Sticker sticker, Throwable failCause)`. Maps are defensively copied with `Map.copyOf`; null keys and null values are rejected with `NullPointerException`.
+4.1. **[CURRENT]** `record ControllerResult(Kind kind, String target, Map completeData, String failMessage, Toast toast, Sticker sticker, List<ContextMutation> mutations, Map childSeed, Throwable failCause)`. Maps are defensively copied with `Map.copyOf`; null keys and null values are rejected with `IllegalArgumentException` on writes.
 
 4.2. Kinds and factories:
 
@@ -154,20 +154,14 @@ ControllerResult afterDetails(ReturnContext ctx) {
 | `FAIL` | `fail(message)`, `fail(message, cause)` | Writes global `error.message`; no navigation; no feedback | [CURRENT] |
 | `FAIL` | same | Error toast with `message` (spec §5.10); no navigation; no context change | [TARGET] |
 
-4.3. **[CURRENT]** Composition (instance methods, each returns a new result). **[REMOVED]** in 2.1: `withGlobal` and `withLocal` (§4.7, §14).
+4.3. **[CURRENT]** Feedback composition (instance methods, each returns a new result). Scoped writes are §4.7. **[REMOVED]** without aliases: `withGlobal`, `withLocal`, `*With*Patch` factories, and `withPatch`.
 
 | Method | Effect |
 |--------|--------|
-| `withGlobal(Map)`, `withGlobal(key, value)` | Merges into the global patch; later keys win |
-| `withLocal(Map)`, `withLocal(key, value)` | Merges into the local patch; later keys win |
 | `withToast(Toast)` | Sets toast feedback |
 | `withSticker(Sticker)` | Sets sticker feedback |
 
-All four return a `FAIL` result unchanged. `hasPatch()` reports a non-empty patch.
-
-4.4. **[REMOVED]** Convenience factories: `gotoStepWithGlobalPatch`, `gotoStepWithLocalPatch`, `stayWithLocalPatch`, `completeWithGlobalPatch`, static `withGlobalPatch(base, map)`, `withLocalPatch(base, map)`. Replacement: §4.7.
-
-4.5. **[REMOVED]** Static `withPatch(base, global, local)` is `@Deprecated`.
+Both return a `FAIL` result unchanged. `hasPatch()` reports a non-empty mutation list.
 
 4.7. **[TARGET]** Scoped writes (spec §14.4). Each method returns a new result; a `FAIL` result is returned unchanged.
 
@@ -289,17 +283,17 @@ public final class TaskKeys {
 
 7.6. **[TARGET]** Reserved keys: spec §14.3. `error.message` is not reserved and is not written by the engine.
 
-7.7. **[CURRENT]** Baseline model (`ContextHelper`, `ScenarioTransitionAlgorithm`):
-- Two scopes. *Global*: session-wide, survives pushes, pops, and root restarts; written by `withGlobal`, the engine (pagination `page`, `.current`, `.total`, the `details` selection, `error.message`). *Local*: one frame, kept across `goto`; written by `withLocal`, input `target`, `complete(data)` into the parent; a child starts empty unless seeded by `details`, a `CALL` local patch, or header inheritance (copy of the parent local context).
-- Value reads take local when it *contains* the key, else global. Presence tests (`ContextHelper.isFilled`) take local if filled, else global.
-- `FAIL` writes no patch. `CALL`: the global patch is applied, the local patch seeds the child. Other kinds: global then local patch on the current frame before the transition, so local patches on `complete`/`exit` are lost.
-- Patches cannot remove keys; `""` is written instead. Values are persisted as given; `FileScenarioStore` uses a plain `ObjectMapper`, so types are not preserved.
+7.7. **[CURRENT]** Baseline model (`ScenarioTransitionAlgorithm`, `ContextWriter`):
+- Three scopes: `step`, `scenario`, `session` (spec §14). Writes use `setStep` / `setScenario` / `setSession` (or `set` for nearest scope). The engine also writes pagination, `details` selection, and `error.message`.
+- Input `target` and `complete(data)` shallow-merge into the parent `scenario` scope. A child starts empty unless seeded by `details`, `CallBuilder.with(...)`, or header inheritance.
+- `FAIL` applies no writes. `CALL` applies scoped writes on the parent, then pushes the child with `childSeed`.
+- `unset` removes keys. Values are persisted as given; `FileScenarioStore` uses a plain `ObjectMapper`, so types are not preserved.
 
 ## 8. `VisibilityPatch`
 
 8.1. **[CURRENT]** `VisibilityPatch.visible(String elementId, boolean visible)` returns `Map.of("__ui.visible.<elementId>", visible)`. A blank `elementId` raises `IllegalArgumentException`.
 
-8.2. **[CURRENT]** The map MUST be applied as a local patch: `result.withLocal(VisibilityPatch.visible("advanced", show))`. The override follows the frame. **[TARGET]** It is a `step` scope write: `result.setStep(VisibilityPatch.visible("advanced", show))`. With `gotoStep(x)` it lands in step `x` (spec §14.4).
+8.2. **[CURRENT]** Apply as a `step` scope write: `result.setStep(VisibilityPatch.visible("advanced", show))`. With `gotoStep(x)` it lands in step `x` (spec §14.4).
 
 8.3. **[CURRENT]** The override applies to a row or button with a matching `id` (spec §7.2.2). A non-`Boolean` value under `__ui.visible.*` raises `IllegalStateException` at render (spec §16).
 
@@ -537,7 +531,7 @@ Facts found in the code that are not covered by the spec. They do not change the
 
 15.5. **[CURRENT]** `LoaderContext` maps are mutable copies (§10.2), while spec §4.3 states read-only copies.
 
-15.6. **[CURRENT]** `withLocal(key, null)` and `withGlobal(key, null)` throw `NullPointerException` (`Map.of`).
+15.6. **[CURRENT]** `setSession(key, null)`, `setScenario(key, null)`, and `setStep(key, null)` throw `IllegalArgumentException`.
 
 ## Appendix A. Discrepancies in `docs/controllers.md`
 

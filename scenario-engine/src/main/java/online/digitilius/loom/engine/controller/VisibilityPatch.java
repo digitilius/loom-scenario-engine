@@ -19,9 +19,8 @@ package online.digitilius.loom.engine.controller;
 import java.util.Map;
 
 /**
- * Builds local-context patch entries for row or button visibility overrides.
- * Use with {@link ControllerResult#setStep(String, Object)} (preferred). Legacy
- * {@link ControllerResult#withLocal(Map)} also stores visibility keys in the step scope.
+ * Builds step-scope entries for row or button visibility overrides.
+ * Use with {@link ControllerResult#setStep(String, Object)} or {@link ControllerResult#setStep(Map)}.
  */
 public final class VisibilityPatch {
 

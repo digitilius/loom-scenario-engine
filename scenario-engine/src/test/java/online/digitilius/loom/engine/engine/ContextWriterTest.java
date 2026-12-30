@@ -113,18 +113,18 @@ class ContextWriterTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void withLocalUuidIsSupported() {
-        ControllerResult result = ControllerResult.stay().withLocal("task.id", UUID.randomUUID());
-        assertEquals(1, result.localPatch().size());
+    void setScenarioUuidIsSupported() {
+        ControllerResult result = ControllerResult.stay().setScenario("task.id", UUID.randomUUID());
+        assertEquals(1, result.mutations().size());
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void withLocalUnknownPojoFailsOnCall() {
+    void setScenarioUnknownPojoFailsOnResolve() {
         IllegalArgumentException ex = assertThrows(
                 IllegalArgumentException.class,
-                () -> ControllerResult.stay().withLocal("task.raw", new BrokenJson()));
+                () -> new ContextWriter().resolve(
+                        stack(),
+                        ControllerResult.stay().setScenario("task.raw", new BrokenJson())));
         assertTrue(ex.getMessage().contains("task.raw"));
     }
 
@@ -139,14 +139,13 @@ class ContextWriterTest {
                 null,
                 Map.of(),
                 null,
-                Map.of(),
-                Map.of(),
                 null,
                 null,
                 List.of(
                         ContextMutation.put(ContextScope.SCENARIO, "ok", "1"),
                         ContextMutation.put(ContextScope.SCENARIO, "list.page", "nope")
                 ),
+                Map.of(),
                 null);
 
         assertThrows(IllegalArgumentException.class, () -> new ContextWriter(registry).apply(stack, result));
@@ -183,10 +182,9 @@ class ContextWriterTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void visibilityLocalPatchGoesToStep() {
+    void visibilitySetStepGoesToStep() {
         ScenarioStack stack = stack();
-        new ContextWriter().apply(stack, ControllerResult.stay().withLocal("__ui.visible.details", true));
+        new ContextWriter().apply(stack, ControllerResult.stay().setStep("__ui.visible.details", true));
         assertEquals(true, stack.top().stepContext().get("__ui.visible.details"));
     }
 

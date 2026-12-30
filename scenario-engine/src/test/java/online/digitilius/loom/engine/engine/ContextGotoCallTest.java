@@ -269,8 +269,7 @@ class ContextGotoCallTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void completeWithLocalWarns(@TempDir Path tempDir) throws Exception {
+    void completeWithScenarioWriteWarns(@TempDir Path tempDir) throws Exception {
         ScenarioRegistry registry = load(tempDir, """
                 id: demo
                 start: a
@@ -303,7 +302,7 @@ class ContextGotoCallTest {
         try {
             algorithm(registry, frozen()).apply(
                     stack,
-                    ControllerResult.complete().withLocal("task.title", "x"),
+                    ControllerResult.complete().setScenario("task.title", "x"),
                     null);
         } finally {
             logger.removeHandler(handler);

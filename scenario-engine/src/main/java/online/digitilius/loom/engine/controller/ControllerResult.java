@@ -34,10 +34,6 @@ import java.util.Map;
  * @param target target step or scenario identifier
  * @param completeData data returned to a parent scenario
  * @param failMessage failure message
- * @param globalPatch session-scope entries merged by legacy {@link #withGlobal(Map)}; prefer
- *        {@link #setSession(String, Object)} and {@link #setSession(Map)}
- * @param localPatch scenario-scope entries merged by legacy {@link #withLocal(Map)}; prefer
- *        {@link #setScenario(String, Object)} and step writes via {@link #setStep(String, Object)}
  * @param toast optional toast feedback
  * @param sticker optional sticker feedback
  * @param mutations scoped {@code set}/{@code unset} operations
@@ -49,8 +45,6 @@ public record ControllerResult(
         String target,
         Map<String, Object> completeData,
         String failMessage,
-        Map<String, Object> globalPatch,
-        Map<String, Object> localPatch,
         Toast toast,
         Sticker sticker,
         List<ContextMutation> mutations,
@@ -74,22 +68,6 @@ public record ControllerResult(
             completeData.forEach(completeDataCopy::put);
             completeData = Map.copyOf(completeDataCopy);
         }
-        ContextWriteMaps.validateWriteMap(globalPatch);
-        if (globalPatch == null || globalPatch.isEmpty()) {
-            globalPatch = Map.of();
-        } else {
-            java.util.HashMap<String, Object> globalPatchCopy = new java.util.HashMap<>(globalPatch.size());
-            globalPatch.forEach(globalPatchCopy::put);
-            globalPatch = Map.copyOf(globalPatchCopy);
-        }
-        ContextWriteMaps.validateWriteMap(localPatch);
-        if (localPatch == null || localPatch.isEmpty()) {
-            localPatch = Map.of();
-        } else {
-            java.util.HashMap<String, Object> localPatchCopy = new java.util.HashMap<>(localPatch.size());
-            localPatch.forEach(localPatchCopy::put);
-            localPatch = Map.copyOf(localPatchCopy);
-        }
         mutations = mutations == null ? List.of() : List.copyOf(mutations);
         ContextWriteMaps.validateWriteMap(childSeed);
         if (childSeed == null || childSeed.isEmpty()) {
@@ -105,52 +83,46 @@ public record ControllerResult(
                             String target,
                             Map<String, Object> completeData,
                             String failMessage,
-                            Map<String, Object> globalPatch,
-                            Map<String, Object> localPatch,
                             Toast toast,
                             Sticker sticker) {
-        this(kind, target, completeData, failMessage, globalPatch, localPatch, toast, sticker, List.of(), Map.of(), null);
+        this(kind, target, completeData, failMessage, toast, sticker, List.of(), Map.of(), null);
     }
 
     public ControllerResult(Kind kind,
                             String target,
                             Map<String, Object> completeData,
                             String failMessage,
-                            Map<String, Object> globalPatch,
-                            Map<String, Object> localPatch,
                             Toast toast,
                             Sticker sticker,
                             Throwable failCause) {
-        this(kind, target, completeData, failMessage, globalPatch, localPatch, toast, sticker, List.of(), Map.of(), failCause);
+        this(kind, target, completeData, failMessage, toast, sticker, List.of(), Map.of(), failCause);
     }
 
     public ControllerResult(Kind kind,
                             String target,
                             Map<String, Object> completeData,
                             String failMessage,
-                            Map<String, Object> globalPatch,
-                            Map<String, Object> localPatch,
                             Toast toast,
                             Sticker sticker,
                             List<ContextMutation> mutations,
                             Throwable failCause) {
-        this(kind, target, completeData, failMessage, globalPatch, localPatch, toast, sticker, mutations, Map.of(), failCause);
+        this(kind, target, completeData, failMessage, toast, sticker, mutations, Map.of(), failCause);
     }
 
     public static ControllerResult stay() {
-        return new ControllerResult(Kind.STAY, null, Map.of(), null, Map.of(), Map.of(), null, null);
+        return new ControllerResult(Kind.STAY, null, Map.of(), null, null, null);
     }
 
     public static ControllerResult gotoStep(String stepId) {
-        return new ControllerResult(Kind.GOTO, stepId, Map.of(), null, Map.of(), Map.of(), null, null);
+        return new ControllerResult(Kind.GOTO, stepId, Map.of(), null, null, null);
     }
 
     public static ControllerResult call(String scenarioId) {
-        return new ControllerResult(Kind.CALL, scenarioId, Map.of(), null, Map.of(), Map.of(), null, null);
+        return new ControllerResult(Kind.CALL, scenarioId, Map.of(), null, null, null);
     }
 
     public static ControllerResult complete(Map<String, Object> data) {
-        return new ControllerResult(Kind.COMPLETE, null, data, null, Map.of(), Map.of(), null, null);
+        return new ControllerResult(Kind.COMPLETE, null, data, null, null, null);
     }
 
     public static ControllerResult complete() {
@@ -161,11 +133,11 @@ public record ControllerResult(
      * Pop current scenario frame (same as YAML {@code type: exit} / Back).
      */
     public static ControllerResult exit() {
-        return new ControllerResult(Kind.EXIT, null, Map.of(), null, Map.of(), Map.of(), null, null);
+        return new ControllerResult(Kind.EXIT, null, Map.of(), null, null, null);
     }
 
     public static ControllerResult fail(String message) {
-        return new ControllerResult(Kind.FAIL, null, Map.of(), message, Map.of(), Map.of(), null, null);
+        return new ControllerResult(Kind.FAIL, null, Map.of(), message, null, null);
     }
 
     /**
@@ -174,96 +146,7 @@ public record ControllerResult(
      * and does not persist it.
      */
     public static ControllerResult fail(String message, Throwable cause) {
-        return new ControllerResult(Kind.FAIL, null, Map.of(), message, Map.of(), Map.of(), null, null, cause);
-    }
-
-    /**
-     * @deprecated Legacy patch API; use {@link #gotoStep(String)}{@code .setSession(globalPatch)}.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public static ControllerResult gotoStepWithGlobalPatch(String stepId, Map<String, Object> globalPatch) {
-        return gotoStep(stepId).withGlobal(globalPatch);
-    }
-
-    /**
-     * @deprecated Legacy patch API; use {@link #gotoStep(String)}{@code .setScenario(localPatch)}.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public static ControllerResult gotoStepWithLocalPatch(String stepId, Map<String, Object> localPatch) {
-        return gotoStep(stepId).withLocal(localPatch);
-    }
-
-    /**
-     * @deprecated Legacy patch API; use {@link #stay()}{@code .setScenario(localPatch)}.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public static ControllerResult stayWithLocalPatch(Map<String, Object> localPatch) {
-        return stay().withLocal(localPatch);
-    }
-
-    /**
-     * @deprecated Legacy patch API; use {@link #complete()}{@code .setSession(globalPatch)}.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public static ControllerResult completeWithGlobalPatch(Map<String, Object> globalPatch) {
-        return complete().withGlobal(globalPatch);
-    }
-
-    /**
-     * Merge {@code globalPatch} onto this result. {@link Kind#FAIL} is returned unchanged.
-     *
-     * @deprecated Legacy session patch merge; use {@link #setSession(Map)} or {@link #setSession(String, Object)}.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public ControllerResult withGlobal(Map<String, Object> globalPatch) {
-        return withGlobalPatch(this, globalPatch);
-    }
-
-    /**
-     * Put one session-scope key onto this result. {@link Kind#FAIL} is returned unchanged.
-     *
-     * @deprecated Legacy session patch; use {@link #setSession(String, Object)}.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public ControllerResult withGlobal(String key, Object value) {
-        if (kind == Kind.FAIL) {
-            return this;
-        }
-        ContextWriteMaps.requireWriteEntry(key, value);
-        return withGlobal(Map.of(key, value));
-    }
-
-    /**
-     * Merge {@code localPatch} onto this result. {@link Kind#FAIL} is returned unchanged.
-     *
-     * @deprecated Legacy scenario patch merge; use {@link #setScenario(Map)} or {@link #setStep(Map)}
-     * for step-scoped keys such as visibility. Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public ControllerResult withLocal(Map<String, Object> localPatch) {
-        return withLocalPatch(this, localPatch);
-    }
-
-    /**
-     * Put one scenario-scope key onto this result. {@link Kind#FAIL} is returned unchanged.
-     *
-     * @deprecated Legacy scenario patch; use {@link #setScenario(String, Object)} or
-     * {@link #setStep(String, Object)} for step-scoped keys. Supported for compatibility;
-     * not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public ControllerResult withLocal(String key, Object value) {
-        if (kind == Kind.FAIL) {
-            return this;
-        }
-        ContextWriteMaps.requireWriteEntry(key, value);
-        return withLocal(Map.of(key, value));
+        return new ControllerResult(Kind.FAIL, null, Map.of(), message, null, null, cause);
     }
 
     public ControllerResult set(String key, Object value) {
@@ -380,7 +263,7 @@ public record ControllerResult(
         if (kind == Kind.FAIL) {
             return this;
         }
-        return copy(globalPatch, localPatch, mutations, childSeed, toast, sticker);
+        return copy(mutations, childSeed, toast, sticker);
     }
 
     /**
@@ -390,81 +273,18 @@ public record ControllerResult(
         if (kind == Kind.FAIL) {
             return this;
         }
-        return copy(globalPatch, localPatch, mutations, childSeed, toast, sticker);
+        return copy(mutations, childSeed, toast, sticker);
     }
 
     ControllerResult withChildSeed(Map<String, Object> childSeed) {
         if (kind == Kind.FAIL) {
             return this;
         }
-        return copy(globalPatch, localPatch, mutations, childSeed, toast, sticker);
-    }
-
-    public ControllerResult withoutLocalPatch() {
-        return copy(globalPatch, Map.of(), mutations, childSeed, toast, sticker);
-    }
-
-    /**
-     * @deprecated Legacy combined patch; use {@link #set(String, Object)}, {@link #setStep(String, Object)},
-     * {@link #setScenario(String, Object)}, and {@link #setSession(String, Object)} instead.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public static ControllerResult withPatch(ControllerResult base,
-                                               Map<String, Object> globalPatch,
-                                               Map<String, Object> localPatch) {
-        if (base.kind == Kind.FAIL) {
-            return base;
-        }
-        Map<String, Object> mergedGlobal = mergePatch(base.globalPatch, globalPatch);
-        Map<String, Object> mergedLocal = mergePatch(base.localPatch, localPatch);
-        return base.copy(mergedGlobal, mergedLocal, base.mutations, base.childSeed, base.toast, base.sticker);
-    }
-
-    /**
-     * @deprecated Legacy session patch merge; use chained {@link #setSession(Map)} on {@code base}.
-     * Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public static ControllerResult withGlobalPatch(
-            ControllerResult base,
-            Map<String, Object> globalPatch
-    ) {
-        if (base.kind() == Kind.FAIL) {
-            return base;
-        }
-        return base.copy(
-                mergePatch(base.globalPatch(), globalPatch),
-                base.localPatch(),
-                base.mutations(),
-                base.childSeed(),
-                base.toast(),
-                base.sticker());
-    }
-
-    /**
-     * @deprecated Legacy scenario patch merge; use chained {@link #setScenario(Map)} or
-     * {@link #setStep(Map)} on {@code base}. Supported for compatibility; not scheduled for removal.
-     */
-    @Deprecated(forRemoval = false)
-    public static ControllerResult withLocalPatch(
-            ControllerResult base,
-            Map<String, Object> localPatch
-    ) {
-        if (base.kind() == Kind.FAIL) {
-            return base;
-        }
-        return base.copy(
-                base.globalPatch(),
-                mergePatch(base.localPatch(), localPatch),
-                base.mutations(),
-                base.childSeed(),
-                base.toast(),
-                base.sticker());
+        return copy(mutations, childSeed, toast, sticker);
     }
 
     public boolean hasPatch() {
-        return !globalPatch.isEmpty() || !localPatch.isEmpty() || !mutations.isEmpty();
+        return !mutations.isEmpty();
     }
 
     private ControllerResult mutate(ContextMutation mutation) {
@@ -479,12 +299,10 @@ public record ControllerResult(
         ContextCodec.requireSupported(mutation.key(), mutation.value());
         List<ContextMutation> next = new ArrayList<>(mutations);
         next.add(mutation);
-        return copy(globalPatch, localPatch, next, childSeed, toast, sticker);
+        return copy(next, childSeed, toast, sticker);
     }
 
     private ControllerResult copy(
-            Map<String, Object> global,
-            Map<String, Object> local,
             List<ContextMutation> nextMutations,
             Map<String, Object> nextChildSeed,
             Toast nextToast,
@@ -495,26 +313,10 @@ public record ControllerResult(
                 target,
                 completeData,
                 failMessage,
-                global,
-                local,
                 nextToast,
                 nextSticker,
                 nextMutations,
                 nextChildSeed,
                 failCause);
-    }
-
-    private static Map<String, Object> mergePatch(Map<String, Object> existing, Map<String, Object> patch) {
-        if (patch == null || patch.isEmpty()) {
-            return existing;
-        }
-        ContextWriteMaps.validateWriteMap(patch);
-        patch.forEach(ContextCodec::requireSupported);
-        if (existing == null || existing.isEmpty()) {
-            return Map.copyOf(patch);
-        }
-        java.util.HashMap<String, Object> merged = new java.util.HashMap<>(existing);
-        merged.putAll(patch);
-        return Map.copyOf(merged);
     }
 }

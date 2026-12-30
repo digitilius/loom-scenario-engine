@@ -54,12 +54,9 @@ a deprecation cycle, a `CHANGELOG.md` entry, and a migration note.
 
 `CallBuilder`, `ReturnContext`, `@OnReturn`, `ContextKey`, `ContextScope`,
 and `ScopeView` are public and used by controllers on this branch. They are
-not in the table yet. Legacy context APIs — `ControllerResult.withLocal` /
-`withGlobal`, related patch helpers, and YAML/Java `details.globalTarget` — are
-**deprecated** (`forRemoval = false`)
-but remain supported; new YAML should use `details.as` (loaded; see
-`ChoiceDetailsDefinition.as()`), and new Java should use `setSession` / `setScenario` / `setStep`.
-Removal is tracked separately.
+not in the table yet. Use `setSession` / `setScenario` / `setStep` on `ControllerResult`
+for context writes. YAML/Java `details.globalTarget` is **deprecated** (`forRemoval = false`)
+but remains supported; new YAML should use `details.as` (see `ChoiceDetailsDefinition.as()`).
 
 ### SPI
 

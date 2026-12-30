@@ -151,8 +151,7 @@ stack.top().putAllLocal(Map.of("task.points", 5));
 
 Inside a controller, prefer scoped writes on `ControllerResult`
 (`stay().setSession(...)`, `gotoStep(...).setScenario(...)`) over writing to a stack:
-the engine applies them as part of the transition. Legacy `withGlobal` / `withLocal`
-are deprecated but still supported.
+the engine applies them as part of the transition.
 The stack mutators are meant for the host code that seeds a session before the first dispatch.
 
 `ScenarioStack.snapshot()` returns a `StackSnapshot` that is a real copy, not a

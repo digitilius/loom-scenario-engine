@@ -96,9 +96,9 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 | `gotoStep(id)`, `call(id)`, `complete()` / `complete(map)`, `exit()` | Applied before render | **Ignored**: never navigate here | Applied | Applied; `next` not followed |
 | `fail(msg)` | Child frame returns to caller; root stays | Vetoes the leave (also `cancel`) | User stays | User stays |
 
-- [TARGET] `set`, `setStep`, `setScenario`, `setSession`, `unset`, `withToast`, `withSticker` return a new result and are no-ops on `FAIL` (a failure shows exactly one toast). `withLocal`/`withGlobal` [REMOVED], no aliases (today: `withLocal` ≈ `setScenario`, `withGlobal` ≈ `setSession`).
+- [CURRENT] `set`, `setStep`, `setScenario`, `setSession`, `unset`, `withToast`, `withSticker` return a new result and are no-ops on `FAIL` (a failure shows exactly one toast). `withLocal`/`withGlobal` [REMOVED], no aliases (`setScenario` / `setSession` replace them).
 - [CURRENT] `ctx.call(id)` returns `CallBuilder`, not `ControllerResult`. `with(k, v)` / `with(map)` seed the child's `scenario` scope; `toResult()` builds the result. A method declared `ControllerResult` must call `toResult()`. The dispatcher does that when the method is declared `CallBuilder`.
-- [TARGET] `step`/`scenario` writes on `complete`/`exit` throw; return data only via `complete(map)`. `withLocal` / `withGlobal` are still accepted.
+- [TARGET] `step`/`scenario` writes on `complete`/`exit` throw; return data only via `complete(map)`.
 - Feedback is emitted only after a successful `invoke`. A result toast overrides the YAML `toast`. [CURRENT]
 - `fail(msg, cause)` exists only as `ControllerResult.fail`. [CURRENT]
 
@@ -108,7 +108,7 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 
 ### Context scopes
 
-[CURRENT] The engine stores `step`, `scenario`, and `session`. `ContextKey.step` / `scenario` / `session` declare a name, type, and scope. `withLocal` / `withGlobal` and YAML `details.globalTarget` are **deprecated** (`forRemoval = false`) but supported; prefer `setSession` / `setScenario` / `setStep` and YAML `details.as` (loaded; both `as` and `globalTarget` on one block are a load error). Removal is planned for a later release. `@ScenarioController(returns = {...})` is enforced on `complete(data)` (empty `{}` or `generic = true` keeps an open contract). Items that the code does not do yet stay [TARGET] in the surrounding sections (writes that throw on a frame being removed, `globalTarget` rejected at load in 2.1).
+[CURRENT] The engine stores `step`, `scenario`, and `session`. `ContextKey.step` / `scenario` / `session` declare a name, type, and scope. Use `setSession` / `setScenario` / `setStep` for writes. YAML `details.globalTarget` is **deprecated** (`forRemoval = false`) but supported; prefer `details.as` (both `as` and `globalTarget` on one block are a load error). `@ScenarioController(returns = {...})` is enforced on `complete(data)` (empty `{}` or `generic = true` keeps an open contract). Items that the code does not do yet stay [TARGET] in the surrounding sections (writes that throw on a frame being removed, `globalTarget` rejected at load in 2.1).
 
 [TARGET] Model of spec §14 (Camunda-style; see spec §14 and `docs/scenario-dsl.md`).
 - **`step`**: the current screen. From entering the step until leaving it; survives a call and the return. Tab, filter, page key, `__ui.visible.*`.
