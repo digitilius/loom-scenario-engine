@@ -85,19 +85,18 @@ final class ScenarioItemParser {
                 || item instanceof ScenarioQuizItem
                 || item instanceof ScenarioQuoteItem
                 || item instanceof ScenarioPreItem) && items.size() != 1) {
-            throw new ScenarioParseException(
-                    path + " with separator, poll, quiz, quote, or pre must contain only that item");
+            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path, path + " with separator, poll, quiz, quote, or pre must contain only that item");
         }
         return List.copyOf(items);
     }
 
     private static ScenarioItem parseItem(Object raw, String path, Section section) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         if (map.size() != 1) {
-            throw new ScenarioParseException(path + " must contain exactly one key");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key");
         }
         Map.Entry<String, Object> entry = map.entrySet().iterator().next();
         return switch (entry.getKey()) {
@@ -139,15 +138,14 @@ final class ScenarioItemParser {
                 requireStepBody(section, "toast", path);
                 yield parseToastSlot(entry.getValue(), path + ".toast");
             }
-            case "fragment" -> throw new ScenarioParseException(
-                    "fragment references are not allowed inside a row at " + path);
-            default -> throw new ScenarioParseException("Unsupported item type at " + path + ": " + entry.getKey());
+            case "fragment" -> throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "fragment references are not allowed inside a row at " + path);
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, "Unsupported item type at " + path + ": " + entry.getKey());
         };
     }
 
     private static void requireBody(Section section, String item, String path) {
         if (section == Section.ACTIONS) {
-            throw new ScenarioParseException(item + " items are allowed only in body at " + path);
+            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path, item + " items are allowed only in body at " + path);
         }
     }
 
@@ -160,19 +158,19 @@ final class ScenarioItemParser {
     private static void requireStepBody(Section section, String item, String path) {
         requireBody(section, item, path);
         if (section == Section.HEADER) {
-            throw new ScenarioParseException(item + " items are not allowed in header at " + path);
+            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path, item + " items are not allowed in header at " + path);
         }
     }
 
     private static ScenarioToastSlotItem parseToastSlot(Object raw, String path) {
         if (raw instanceof Boolean bool) {
             if (!bool) {
-                throw new ScenarioParseException(path + " must be true, {}, or { id: ... }");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be true, {}, or { id: ... }");
             }
             return new ScenarioToastSlotItem(null);
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be true, {}, or { id: ... }");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be true, {}, or { id: ... }");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, TOAST_SLOT_FIELDS, path);
@@ -187,7 +185,7 @@ final class ScenarioItemParser {
             Map<String, Object> map = YamlValues.castMap(mapRaw);
             YamlValues.rejectUnknown(map, MARKDOWN_FIELDS, path);
             if (!map.containsKey("ref")) {
-                throw new ScenarioParseException(path + ".ref is required");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".ref", path + ".ref is required");
             }
             return new MarkdownSource.Ref(YamlValues.asNonBlankString(map.get("ref"), path + ".ref"));
         }
@@ -218,7 +216,7 @@ final class ScenarioItemParser {
             textMap.put(entry.getKey(), entry.getValue());
         }
         if (textMap.isEmpty()) {
-            throw new ScenarioParseException(path + " requires text or textKey");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " requires text or textKey");
         }
         return new ScenarioPreItem(ResolvableTextParser.parseTextMap(textMap, path, true, true), language);
     }
@@ -240,7 +238,7 @@ final class ScenarioItemParser {
 
     private static ScenarioFieldItem parseField(Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, FIELD_FIELDS, path);
@@ -249,7 +247,7 @@ final class ScenarioItemParser {
         boolean hasLabel = map.containsKey("label") || map.containsKey("labelKey");
         boolean hasArgs = map.containsKey("args");
         if (hasArgs && !hasLabel) {
-            throw new ScenarioParseException(path + ".args requires label or labelKey");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".args", path + ".args requires label or labelKey");
         }
         List<TextArg> args = hasArgs ? ResolvableTextParser.parseArgs(map.get("args"), path + ".args") : List.of();
         ResolvableText labelText = hasLabel
@@ -279,16 +277,16 @@ final class ScenarioItemParser {
             case "bold" -> FieldValueStyle.BOLD;
             case "code" -> FieldValueStyle.CODE;
             case "quote" -> FieldValueStyle.QUOTE;
-            default -> throw new ScenarioParseException(path + " must be plain, bold, code, or quote");
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be plain, bold, code, or quote");
         };
     }
 
     private static FieldBooleanFormat parseFieldBooleanFormat(Object raw, String path) {
         if (raw instanceof Boolean) {
-            throw new ScenarioParseException(path + " must be a mapping with yes and no");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a mapping with yes and no");
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping with yes and no");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a mapping with yes and no");
         }
         String yesKey = null;
         String noKey = null;
@@ -299,11 +297,11 @@ final class ScenarioItemParser {
             } else if ("no".equals(normalized)) {
                 noKey = YamlValues.asNonBlankString(entry.getValue(), path + ".no");
             } else {
-                throw new ScenarioParseException(path + " has unknown field: " + entry.getKey());
+                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + entry.getKey());
             }
         }
         if (yesKey == null || noKey == null) {
-            throw new ScenarioParseException(path + " must contain both yes and no");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain both yes and no");
         }
         return new FieldBooleanFormat(yesKey, noKey);
     }
@@ -322,12 +320,12 @@ final class ScenarioItemParser {
         if (Boolean.FALSE.equals(key)) {
             return "no";
         }
-        throw new ScenarioParseException(path + " has unknown boolean format key: " + key);
+        throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown boolean format key: " + key);
     }
 
     private static ScenarioSeparatorItem parseSeparator(Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping with symbol and/or repeat");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a mapping with symbol and/or repeat");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, SEPARATOR_FIELDS, path);
@@ -335,7 +333,7 @@ final class ScenarioItemParser {
         if (map.containsKey("symbol")) {
             symbol = YamlValues.asDisplayText(map.get("symbol"), path + ".symbol");
             if (symbol.isEmpty()) {
-                throw new ScenarioParseException(path + ".symbol must not be empty");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".symbol", path + ".symbol must not be empty");
             }
         }
         int repeat = DEFAULT_SEPARATOR_REPEAT;
@@ -347,7 +345,7 @@ final class ScenarioItemParser {
 
     private static PollDefinition parsePoll(Object raw, String path, PollKind kind) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         ResolvableText question = null;
@@ -363,39 +361,39 @@ final class ScenarioItemParser {
                 case "isAnonymous" -> isAnonymous = YamlValues.asBoolean(entry.getValue(), path + ".isAnonymous");
                 case "allowsMultipleAnswers" -> {
                     if (kind != PollKind.REGULAR) {
-                        throw new ScenarioParseException(path + ".allowsMultipleAnswers is allowed only for poll");
+                        throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path + ".allowsMultipleAnswers", path + ".allowsMultipleAnswers is allowed only for poll");
                     }
                     allowsMultipleAnswers =
                             YamlValues.asBoolean(entry.getValue(), path + ".allowsMultipleAnswers");
                 }
                 case "correct" -> {
                     if (kind != PollKind.QUIZ) {
-                        throw new ScenarioParseException(path + ".correct is allowed only for quiz");
+                        throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path + ".correct", path + ".correct is allowed only for quiz");
                     }
                     correctOptionNumber = YamlValues.asPositiveInt(entry.getValue(), path + ".correct");
                 }
                 case "explanation" -> {
                     if (kind != PollKind.QUIZ) {
-                        throw new ScenarioParseException(path + ".explanation is allowed only for quiz");
+                        throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path + ".explanation", path + ".explanation is allowed only for quiz");
                     }
                     explanation = parsePollText(entry.getValue(), path + ".explanation", true);
                 }
-                default -> throw new ScenarioParseException(path + " has unknown field: " + entry.getKey());
+                default -> throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + entry.getKey());
             }
         }
         if (question == null) {
-            throw new ScenarioParseException(path + ".question is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".question", path + ".question is required");
         }
         if (options == null) {
-            throw new ScenarioParseException(path + ".options is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".options", path + ".options is required");
         }
         if (kind == PollKind.QUIZ && correctOptionNumber == null) {
-            throw new ScenarioParseException(path + ".correct is required for quiz");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".correct", path + ".correct is required for quiz");
         }
         Integer correctOptionIndex = null;
         if (correctOptionNumber != null) {
             if (correctOptionNumber > options.size()) {
-                throw new ScenarioParseException(path + ".correct must be between 1 and " + options.size());
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".correct", path + ".correct must be between 1 and " + options.size());
             }
             correctOptionIndex = correctOptionNumber - 1;
         }
@@ -409,7 +407,7 @@ final class ScenarioItemParser {
                     correctOptionIndex,
                     explanation);
         } catch (IllegalArgumentException ex) {
-            throw new ScenarioParseException(path + ": " + ex.getMessage());
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + ": " + ex.getMessage());
         }
     }
 
@@ -432,13 +430,13 @@ final class ScenarioItemParser {
 
     private static List<ResolvableText> parsePollOptions(Object raw, String path) {
         if (!(raw instanceof List<?> listRaw)) {
-            throw new ScenarioParseException(path + " must be a list");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list");
         }
         if (listRaw.isEmpty()) {
-            throw new ScenarioParseException(path + " must contain at least one option");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must contain at least one option");
         }
         if (listRaw.size() > MAX_POLL_OPTIONS) {
-            throw new ScenarioParseException(path + " must contain at most " + MAX_POLL_OPTIONS + " options");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must contain at most " + MAX_POLL_OPTIONS + " options");
         }
         List<ResolvableText> options = new ArrayList<>();
         for (int i = 0; i < listRaw.size(); i++) {
@@ -456,20 +454,23 @@ final class ScenarioItemParser {
 
     private static ScenarioButtonItem parseButton(Object raw, String path, Section section) {
         if (section != Section.ACTIONS) {
-            throw new ScenarioParseException("button items are allowed only in actions at " + path);
+            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path, "button items are allowed only in actions at " + path);
         }
         String buttonPath = path + ".button";
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(buttonPath + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, buttonPath, buttonPath + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         if (map.containsKey("command")) {
-            throw new ScenarioParseException(buttonPath + ".command is not supported; use action");
+            throw ScenarioParseException.of(
+                    DiagnosticCode.YAML_UNKNOWN_FIELD,
+                    buttonPath + ".command",
+                    buttonPath + ".command is not supported; use action");
         }
         YamlValues.rejectUnknown(map, BUTTON_FIELDS, buttonPath);
         ResolvableTextParser.requireOneForm(map, "text", "textKey", buttonPath);
         if (!map.containsKey("action")) {
-            throw new ScenarioParseException(buttonPath + ".action is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, buttonPath + ".action", buttonPath + ".action is required");
         }
         List<TextArg> args = map.containsKey("args")
                 ? ResolvableTextParser.parseArgs(map.get("args"), buttonPath + ".args")

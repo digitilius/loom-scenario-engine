@@ -36,26 +36,26 @@ final class InKeysParser {
             return List.of();
         }
         if (raw instanceof Map<?, ?>) {
-            throw new ScenarioParseException(path + " must be a list of keys, not a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list of keys, not a mapping");
         }
         if (!(raw instanceof List<?> list)) {
-            throw new ScenarioParseException(path + " must be a list of keys");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list of keys");
         }
         List<String> keys = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < list.size(); i++) {
             Object entry = list.get(i);
             if (entry == null) {
-                throw new ScenarioParseException(path + "[" + i + "] must not be null");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must not be null");
             }
             if (!(entry instanceof String key)) {
-                throw new ScenarioParseException(path + "[" + i + "] must be a string");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a string");
             }
             if (key.isBlank()) {
-                throw new ScenarioParseException(path + "[" + i + "] must be a non-blank string");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a non-blank string");
             }
             if (!seen.add(key)) {
-                throw new ScenarioParseException(path + " has duplicate key: " + key);
+                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " has duplicate key: " + key);
             }
             keys.add(key);
         }

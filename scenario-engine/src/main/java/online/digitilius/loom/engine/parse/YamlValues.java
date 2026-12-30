@@ -40,7 +40,7 @@ final class YamlValues {
     static void rejectUnknown(Map<String, Object> map, Set<String> allowed, String path) {
         for (String key : map.keySet()) {
             if (!allowed.contains(key)) {
-                throw new ScenarioParseException(path + " has unknown field: " + key);
+                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
             }
         }
     }
@@ -52,21 +52,21 @@ final class YamlValues {
     static void rejectUnknownKey(Map<String, Object> map, Set<String> allowed, String path) {
         for (String key : map.keySet()) {
             if (!allowed.contains(key)) {
-                throw new ScenarioParseException(path + " has unknown key: " + key);
+                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown key: " + key);
             }
         }
     }
 
     static String requireString(Map<String, Object> map, String key, String path) {
         if (!map.containsKey(key)) {
-            throw new ScenarioParseException(path + " is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path, path + " is required");
         }
         return asString(map.get(key), path);
     }
 
     static String asString(Object value, String path) {
         if (!(value instanceof String text)) {
-            throw new ScenarioParseException(path + " must be a string");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a string");
         }
         return text;
     }
@@ -74,7 +74,7 @@ final class YamlValues {
     static String asNonBlankString(Object value, String path) {
         String text = asString(value, path);
         if (text.isBlank()) {
-            throw new ScenarioParseException(path + " must not be blank");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
         }
         return text;
     }
@@ -91,13 +91,13 @@ final class YamlValues {
         if (value instanceof Number || value instanceof Boolean) {
             return value.toString();
         }
-        throw new ScenarioParseException(path + " must be a string, number, or boolean");
+        throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a string, number, or boolean");
     }
 
     static String asNonBlankDisplayText(Object value, String path) {
         String text = asDisplayText(value, path);
         if (text.isBlank()) {
-            throw new ScenarioParseException(path + " must not be blank");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
         }
         return text;
     }
@@ -106,13 +106,13 @@ final class YamlValues {
         if (value instanceof Boolean bool) {
             return bool;
         }
-        throw new ScenarioParseException(path + " must be a boolean");
+        throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a boolean");
     }
 
     static int asNonNegativeInt(Object value, String path) {
         int parsed = asInt(value, path, "a non-negative integer");
         if (parsed < 0) {
-            throw new ScenarioParseException(path + " must be a non-negative integer");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a non-negative integer");
         }
         return parsed;
     }
@@ -120,7 +120,7 @@ final class YamlValues {
     static int asPositiveInt(Object value, String path) {
         int parsed = asInt(value, path, "a positive integer");
         if (parsed <= 0) {
-            throw new ScenarioParseException(path + " must be a positive integer");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a positive integer");
         }
         return parsed;
     }
@@ -132,10 +132,10 @@ final class YamlValues {
      */
     static long asLong(Object value, String path) {
         if (!(value instanceof Number number) || !isWholeNumber(number)) {
-            throw new ScenarioParseException(path + " must be an integer");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be an integer");
         }
         if (number instanceof BigInteger big && big.bitLength() >= Long.SIZE) {
-            throw new ScenarioParseException(path + " must fit in a 64-bit integer");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must fit in a 64-bit integer");
         }
         return number.longValue();
     }
@@ -149,7 +149,7 @@ final class YamlValues {
         if (!(value instanceof Number number)
                 || !isWholeNumber(number)
                 || number.longValue() != number.intValue()) {
-            throw new ScenarioParseException(path + " must be " + requirement);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be " + requirement);
         }
         return number.intValue();
     }

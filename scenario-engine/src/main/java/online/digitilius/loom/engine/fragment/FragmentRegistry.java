@@ -17,6 +17,7 @@
 package online.digitilius.loom.engine.fragment;
 
 import online.digitilius.loom.engine.model.fragment.ScenarioFragment;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import org.springframework.stereotype.Component;
 
@@ -35,7 +36,7 @@ public class FragmentRegistry {
             throw new ScenarioParseException("FragmentRegistry is frozen; registration is only allowed during bootstrap");
         }
         if (fragments.containsKey(fragment.name())) {
-            throw new ScenarioParseException("Duplicate fragment name: " + fragment.name());
+            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, "", "Duplicate fragment name: " + fragment.name());
         }
         fragments.put(fragment.name(), fragment);
     }
@@ -47,7 +48,7 @@ public class FragmentRegistry {
     public ScenarioFragment require(String name) {
         ScenarioFragment fragment = fragments.get(name);
         if (fragment == null) {
-            throw new ScenarioParseException("Unknown fragment: " + name);
+            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, "", "Unknown fragment: " + name);
         }
         return fragment;
     }

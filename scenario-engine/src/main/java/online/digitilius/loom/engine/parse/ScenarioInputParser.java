@@ -67,11 +67,14 @@ final class ScenarioInputParser {
             return null;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         if (map.containsKey("next")) {
-            throw new ScenarioParseException(path + ".next is not supported; use step-level next instead");
+            throw ScenarioParseException.of(
+                    DiagnosticCode.YAML_UNKNOWN_FIELD,
+                    path + ".next",
+                    path + ".next is not supported; use step-level next instead");
         }
         YamlValues.rejectUnknown(map, INPUT_FIELDS, path);
         String typeValue = YamlValues.requireString(map, "type", path + ".type");
@@ -84,29 +87,29 @@ final class ScenarioInputParser {
             case "choice" -> ScenarioInputType.CHOICE;
             case "boolean" -> ScenarioInputType.BOOLEAN;
             case "none" -> ScenarioInputType.NONE;
-            default -> throw new ScenarioParseException("Unsupported input type at " + path + ": " + typeValue);
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, "Unsupported input type at " + path + ": " + typeValue);
         };
         if (type == ScenarioInputType.BOOLEAN) {
             rejectBooleanUnsupportedKeys(map, path);
         }
         if (type != ScenarioInputType.CHOICE && map.containsKey("emptyState")) {
-            throw new ScenarioParseException(path + ".emptyState is supported only for input type choice");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".emptyState", path + ".emptyState is supported only for input type choice");
         }
         if (type != ScenarioInputType.CHOICE && map.containsKey("pagination")) {
-            throw new ScenarioParseException(path + ".pagination is supported only for input type choice");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".pagination", path + ".pagination is supported only for input type choice");
         }
         if (type != ScenarioInputType.CHOICE && map.containsKey("details")) {
-            throw new ScenarioParseException(path + ".details is supported only for input type choice");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".details", path + ".details is supported only for input type choice");
         }
         String target = map.containsKey("target") ? YamlValues.asString(map.get("target"), path + ".target") : null;
         if (type != ScenarioInputType.NONE && (target == null || target.isBlank())) {
-            throw new ScenarioParseException(path + ".target is required when type is not none");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".target", path + ".target is required when type is not none");
         }
         ChoiceSourceSpec source = map.containsKey("source")
                 ? parseChoiceSource(map.get("source"), path + ".source")
                 : null;
         if (type == ScenarioInputType.CHOICE && source == null) {
-            throw new ScenarioParseException(path + ".source is required when type is choice");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".source", path + ".source is required when type is choice");
         }
         InputValidationRules validation = parseValidation(map.get("validation"), type, path + ".validation");
         InputDefaultValue defaultValue = parseDefaultValue(map.get("default"), type, path + ".default");
@@ -117,10 +120,10 @@ final class ScenarioInputParser {
                 ? TextFormatParser.parseFromValue(map.get("emptyState"), path + ".emptyState")
                 : List.of();
         if (type == ScenarioInputType.NONE && map.containsKey("prompt")) {
-            throw new ScenarioParseException(path + ".prompt is not supported when type is none");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".prompt", path + ".prompt is not supported when type is none");
         }
         if (type == ScenarioInputType.NONE && map.containsKey("commit")) {
-            throw new ScenarioParseException(path + ".commit is not supported when type is none");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".commit", path + ".commit is not supported when type is none");
         }
         ResolvableText prompt = type != ScenarioInputType.NONE && map.containsKey("prompt")
                 ? ResolvableTextParser.parsePromptValue(map.get("prompt"), path + ".prompt")
@@ -138,7 +141,7 @@ final class ScenarioInputParser {
                 ? YamlValues.asNonBlankString(map.get("commit"), path + ".commit")
                 : null;
         if (details != null && commit != null) {
-            throw new ScenarioParseException(path + ".commit is not allowed when input.details is set");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".commit", path + ".commit is not allowed when input.details is set");
         }
         return new ScenarioInputDefinition(
                 type,
@@ -165,18 +168,18 @@ final class ScenarioInputParser {
             return new ChoiceDetailsDefinition(YamlValues.asNonBlankString(scenarioId, path), null);
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a scenario id string or a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a scenario id string or a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, DETAILS_FIELDS, path);
         if (!map.containsKey("scenario")) {
-            throw new ScenarioParseException(path + ".scenario is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".scenario", path + ".scenario is required");
         }
         String scenarioId = YamlValues.asNonBlankString(map.get("scenario"), path + ".scenario");
         boolean hasAs = map.containsKey("as");
         boolean hasGlobalTarget = map.containsKey("globalTarget");
         if (hasAs && hasGlobalTarget) {
-            throw new ScenarioParseException(path + " must not contain both as and globalTarget");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must not contain both as and globalTarget");
         }
         String seedKey = null;
         if (hasAs) {
@@ -200,7 +203,7 @@ final class ScenarioInputParser {
 
     private static ChoicePaginationDefinition parsePagination(Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, PAGINATION_FIELDS, path);
@@ -241,7 +244,7 @@ final class ScenarioInputParser {
 
     private static Object requirePaginationField(Map<String, Object> map, String path, String key) {
         if (!map.containsKey(key)) {
-            throw new ScenarioParseException(path + "." + key + " is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path, path + "." + key + " is required");
         }
         return map.get(key);
     }
@@ -251,18 +254,18 @@ final class ScenarioInputParser {
             return new ChoiceSourceSpec.ProviderId(YamlValues.asNonBlankString(raw, path));
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a provider id string or a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a provider id string or a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         boolean hasEnum = map.containsKey("enum");
         boolean hasOptions = map.containsKey("options");
         if (hasEnum && hasOptions) {
-            throw new ScenarioParseException(path + " must not contain both enum and options");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must not contain both enum and options");
         }
         if (hasEnum) {
             for (String key : map.keySet()) {
                 if (!"enum".equals(key) && !"values".equals(key) && !"textKeyPattern".equals(key)) {
-                    throw new ScenarioParseException(path + " has unknown field: " + key);
+                    throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
                 }
             }
             String className = YamlValues.asNonBlankString(map.get("enum"), path + ".enum");
@@ -277,20 +280,20 @@ final class ScenarioInputParser {
         if (hasOptions) {
             for (String key : map.keySet()) {
                 if (!"options".equals(key)) {
-                    throw new ScenarioParseException(path + " has unknown field: " + key);
+                    throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
                 }
             }
             return new ChoiceSourceSpec.StaticOptions(parseStaticOptions(map.get("options"), path + ".options"));
         }
-        throw new ScenarioParseException(path + " mapping requires enum or options");
+        throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " mapping requires enum or options");
     }
 
     private static List<String> parseEnumValues(Object raw, String path) {
         if (!(raw instanceof List<?> list)) {
-            throw new ScenarioParseException(path + " must be a list");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list");
         }
         if (list.isEmpty()) {
-            throw new ScenarioParseException(path + " must not be empty");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be empty");
         }
         List<String> values = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
@@ -301,10 +304,10 @@ final class ScenarioInputParser {
 
     private static List<ChoiceOption> parseStaticOptions(Object raw, String path) {
         if (!(raw instanceof List<?> list)) {
-            throw new ScenarioParseException(path + " must be a list");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list");
         }
         if (list.isEmpty()) {
-            throw new ScenarioParseException(path + " must not be empty");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be empty");
         }
         List<ChoiceOption> options = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
@@ -315,24 +318,24 @@ final class ScenarioInputParser {
 
     private static ChoiceOption parseStaticOption(Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         for (String key : map.keySet()) {
             if (!"value".equals(key) && !"textKey".equals(key) && !"text".equals(key)) {
-                throw new ScenarioParseException(path + " has unknown field: " + key);
+                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
             }
         }
         if (!map.containsKey("value")) {
-            throw new ScenarioParseException(path + ".value is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".value", path + ".value is required");
         }
         boolean hasText = map.containsKey("text");
         boolean hasTextKey = map.containsKey("textKey");
         if (hasText && hasTextKey) {
-            throw new ScenarioParseException(path + " must not contain both text and textKey");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must not contain both text and textKey");
         }
         if (!hasText && !hasTextKey) {
-            throw new ScenarioParseException(path + " requires text or textKey");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " requires text or textKey");
         }
         String value = YamlValues.asNonBlankString(map.get("value"), path + ".value");
         if (hasTextKey) {
@@ -344,7 +347,7 @@ final class ScenarioInputParser {
     private static void rejectBooleanUnsupportedKeys(Map<String, Object> map, String path) {
         for (String key : List.of("source", "validation", "emptyState")) {
             if (map.containsKey(key)) {
-                throw new ScenarioParseException(path + "." + key + " is not supported for input type boolean");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + "." + key + " is not supported for input type boolean");
             }
         }
     }
@@ -359,12 +362,12 @@ final class ScenarioInputParser {
         if (raw instanceof String || raw instanceof Number || raw instanceof Boolean) {
             return new LiteralDefaultValue(raw);
         }
-        throw new ScenarioParseException(path + " must be a string, number, or boolean");
+        throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a string, number, or boolean");
     }
 
     private static InputDefaultValue parseDateDefaultValue(Object raw, String path) {
         if (!(raw instanceof String text) || text.isBlank()) {
-            throw new ScenarioParseException(path + " must be a date boundary expression or ISO date string");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a date boundary expression or ISO date string");
         }
         if (DateBoundarySyntax.isValid(text)) {
             return new ExpressionDefaultValue(text);
@@ -372,7 +375,7 @@ final class ScenarioInputParser {
         try {
             return new LiteralDefaultValue(LocalDate.parse(text));
         } catch (DateTimeParseException ex) {
-            throw new ScenarioParseException(path + " has invalid date default: " + text);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " has invalid date default: " + text);
         }
     }
 
@@ -381,18 +384,18 @@ final class ScenarioInputParser {
             return null;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         if (map.isEmpty()) {
-            throw new ScenarioParseException(path + " must not be empty");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be empty");
         }
         return switch (type) {
             case TEXT -> parseTextValidation(map, path);
             case NUMBER -> parseNumberValidation(map, path);
             case DATE -> parseDateValidation(map, path);
             case TIME, DATE_TIME, CHOICE, BOOLEAN, NONE ->
-                    throw new ScenarioParseException("validation is not supported for input type " + type + " at " + path);
+                    throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, "validation is not supported for input type " + type + " at " + path);
         };
     }
 
@@ -404,11 +407,11 @@ final class ScenarioInputParser {
             switch (key) {
                 case "minLength" -> minLength = YamlValues.asNonNegativeInt(entry.getValue(), path + ".minLength");
                 case "maxLength" -> maxLength = YamlValues.asNonNegativeInt(entry.getValue(), path + ".maxLength");
-                default -> throw new ScenarioParseException("Unknown validation key at " + path + ": " + key);
+                default -> throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, "Unknown validation key at " + path + ": " + key);
             }
         }
         if (minLength != null && maxLength != null && minLength > maxLength) {
-            throw new ScenarioParseException(path + ".minLength must not be greater than maxLength");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".minLength", path + ".minLength must not be greater than maxLength");
         }
         return new InputValidationRules.Text(minLength, maxLength);
     }
@@ -421,11 +424,11 @@ final class ScenarioInputParser {
             switch (key) {
                 case "min" -> min = YamlValues.asLong(entry.getValue(), path + ".min");
                 case "max" -> max = YamlValues.asLong(entry.getValue(), path + ".max");
-                default -> throw new ScenarioParseException("Unknown validation key at " + path + ": " + key);
+                default -> throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, "Unknown validation key at " + path + ": " + key);
             }
         }
         if (min != null && max != null && min > max) {
-            throw new ScenarioParseException(path + ".min must not be greater than max");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".min", path + ".min must not be greater than max");
         }
         return new InputValidationRules.Number(min, max);
     }
@@ -438,7 +441,7 @@ final class ScenarioInputParser {
             switch (key) {
                 case "minDate" -> minDate = parseDateBoundaryToken(entry.getValue(), path + ".minDate");
                 case "maxDate" -> maxDate = parseDateBoundaryToken(entry.getValue(), path + ".maxDate");
-                default -> throw new ScenarioParseException("Unknown validation key at " + path + ": " + key);
+                default -> throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, "Unknown validation key at " + path + ": " + key);
             }
         }
         return new InputValidationRules.Date(minDate, maxDate);
@@ -446,12 +449,15 @@ final class ScenarioInputParser {
 
     private static String parseDateBoundaryToken(Object value, String path) {
         if (value instanceof Date || value instanceof Calendar) {
-            throw new ScenarioParseException(path + " must be a quoted date boundary expression such as"
-                    + " \"today\", \"+7d\", or \"-1m\"; an unquoted 2026-07-12 is read as a YAML timestamp");
+            throw ScenarioParseException.of(
+                    DiagnosticCode.YAML_TYPE,
+                    path,
+                    path + " must be a quoted date boundary expression such as"
+                            + " \"today\", \"+7d\", or \"-1m\"; an unquoted 2026-07-12 is read as a YAML timestamp");
         }
         String token = YamlValues.asNonBlankString(value, path);
         if (!DateBoundarySyntax.isValid(token)) {
-            throw new ScenarioParseException(path + " has invalid date boundary expression: " + token);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " has invalid date boundary expression: " + token);
         }
         return token;
     }

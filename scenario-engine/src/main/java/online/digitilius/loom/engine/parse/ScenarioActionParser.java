@@ -52,15 +52,15 @@ final class ScenarioActionParser {
 
     static ScenarioAction parse(Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         if (!map.containsKey("type")) {
-            throw new ScenarioParseException(path + ".type is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".type", path + ".type is required");
         }
         Object typeRaw = map.get("type");
         if (!(typeRaw instanceof String type) || type.isBlank()) {
-            throw new ScenarioParseException(path + ".type must be a non-blank string");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".type", path + ".type must be a non-blank string");
         }
         return switch (type) {
             case "goto" -> parseGoto(map, path);
@@ -68,7 +68,7 @@ final class ScenarioActionParser {
             case "invoke" -> parseInvoke(map, path);
             case "cancel" -> parseEmpty(map, path, EMPTY_FIELDS, new CancelAction());
             case "exit" -> parseEmpty(map, path, EMPTY_FIELDS, new ExitAction());
-            default -> throw new ScenarioParseException(path + " has unknown action type: " + type);
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " has unknown action type: " + type);
         };
     }
 
@@ -93,7 +93,7 @@ final class ScenarioActionParser {
         if (map.containsKey("argument") && map.get("argument") != null) {
             Object argumentRaw = map.get("argument");
             if (!(argumentRaw instanceof String arg)) {
-                throw new ScenarioParseException(path + ".argument must be a string");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".argument", path + ".argument must be a string");
             }
             argument = arg;
         }
@@ -105,12 +105,12 @@ final class ScenarioActionParser {
     static Toast parseToast(Object raw, String path) {
         if (raw instanceof String shortForm) {
             if (shortForm.isBlank()) {
-                throw new ScenarioParseException(path + " must not be blank");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
             }
             return Toast.info(ResolvableText.key(shortForm));
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a string or mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a string or mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, TOAST_FIELDS, path);
@@ -130,7 +130,7 @@ final class ScenarioActionParser {
         if (map.containsKey("persist")) {
             Object persistRaw = map.get("persist");
             if (!(persistRaw instanceof Boolean bool)) {
-                throw new ScenarioParseException(path + ".persist must be a boolean");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".persist", path + ".persist must be a boolean");
             }
             persist = bool;
         }
@@ -146,12 +146,12 @@ final class ScenarioActionParser {
     static Sticker parseSticker(Object raw, String path) {
         if (raw instanceof String shortForm) {
             if (shortForm.isBlank()) {
-                throw new ScenarioParseException(path + " must not be blank");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
             }
             return Sticker.pool(shortForm);
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a string or mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a string or mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, STICKER_FIELDS, path);
@@ -159,7 +159,7 @@ final class ScenarioActionParser {
         boolean hasPool = map.containsKey("pool");
         boolean hasSource = map.containsKey("source");
         if (hasPool == hasSource) {
-            throw new ScenarioParseException(path + " requires exactly one of pool or source");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " requires exactly one of pool or source");
         }
 
         Duration ttl = map.containsKey("ttl")
@@ -174,7 +174,7 @@ final class ScenarioActionParser {
 
     private static StickerSource parseStickerSource(Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, STICKER_SOURCE_FIELDS, path);
@@ -182,17 +182,17 @@ final class ScenarioActionParser {
         return switch (type) {
             case "emoji" -> {
                 if (!map.containsKey("value")) {
-                    throw new ScenarioParseException(path + ".value is required for emoji");
+                    throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".value", path + ".value is required for emoji");
                 }
                 yield new StickerSource.Emoji(requireNonBlankString(map.get("value"), path + ".value"));
             }
             case "file" -> {
                 if (!map.containsKey("path")) {
-                    throw new ScenarioParseException(path + ".path is required for file");
+                    throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".path", path + ".path is required for file");
                 }
                 yield new StickerSource.File(requireNonBlankString(map.get("path"), path + ".path"));
             }
-            default -> throw new ScenarioParseException(path + ".type must be emoji or file");
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".type", path + ".type must be emoji or file");
         };
     }
 
@@ -200,10 +200,10 @@ final class ScenarioActionParser {
         boolean hasMessage = map.containsKey("message");
         boolean hasMessageKey = map.containsKey("messageKey");
         if (hasMessage && hasMessageKey) {
-            throw new ScenarioParseException(path + " must not contain both message and messageKey");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must not contain both message and messageKey");
         }
         if (!hasMessage && !hasMessageKey) {
-            throw new ScenarioParseException(path + " requires message or messageKey");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " requires message or messageKey");
         }
         if (hasMessageKey) {
             return ResolvableText.key(requireNonBlankString(map.get("messageKey"), path + ".messageKey"));
@@ -211,7 +211,7 @@ final class ScenarioActionParser {
         Object messageRaw = map.get("message");
         if (messageRaw instanceof String text) {
             if (text.isBlank()) {
-                throw new ScenarioParseException(path + ".message must not be blank");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".message", path + ".message must not be blank");
             }
             // Short semantic: message: key-or-literal treated as textKey (DSL convention for toast.message)
             return ResolvableText.key(text);
@@ -222,14 +222,14 @@ final class ScenarioActionParser {
             boolean hasText = messageMap.containsKey("text");
             boolean hasTextKey = messageMap.containsKey("textKey");
             if (hasText == hasTextKey) {
-                throw new ScenarioParseException(path + ".message requires exactly one of text or textKey");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".message", path + ".message requires exactly one of text or textKey");
             }
             if (hasTextKey) {
                 return ResolvableText.key(requireNonBlankString(messageMap.get("textKey"), path + ".message.textKey"));
             }
             return ResolvableText.literal(requireNonBlankString(messageMap.get("text"), path + ".message.text"));
         }
-        throw new ScenarioParseException(path + ".message must be a string or mapping");
+        throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".message", path + ".message must be a string or mapping");
     }
 
     private static Toast.Type parseToastType(Object raw, String path) {
@@ -237,7 +237,7 @@ final class ScenarioActionParser {
         try {
             return Toast.Type.valueOf(value);
         } catch (IllegalArgumentException ex) {
-            throw new ScenarioParseException(path + " must be one of info, success, warning, error");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be one of info, success, warning, error");
         }
     }
 
@@ -247,7 +247,7 @@ final class ScenarioActionParser {
             case "inline" -> Toast.Channel.INLINE;
             case "bubble" -> Toast.Channel.BUBBLE;
             case "callback" -> Toast.Channel.CALLBACK;
-            default -> throw new ScenarioParseException(path + " must be inline, bubble, or callback");
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be inline, bubble, or callback");
         };
     }
 
@@ -255,16 +255,16 @@ final class ScenarioActionParser {
         if (raw instanceof Number number) {
             long millis = number.longValue();
             if (millis < 0) {
-                throw new ScenarioParseException(path + " must be a non-negative duration");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a non-negative duration");
             }
             return Duration.ofMillis(millis);
         }
         if (!(raw instanceof String text) || text.isBlank()) {
-            throw new ScenarioParseException(path + " must be a duration string like 3s");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a duration string like 3s");
         }
         Matcher matcher = DURATION_PATTERN.matcher(text.trim());
         if (!matcher.matches()) {
-            throw new ScenarioParseException(path + " must be a duration string like 3s, 500ms, 2m, or 1h");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a duration string like 3s, 500ms, 2m, or 1h");
         }
         long amount = Long.parseLong(matcher.group(1));
         String unit = matcher.group(2).toLowerCase(Locale.ROOT);
@@ -273,7 +273,7 @@ final class ScenarioActionParser {
             case "s" -> Duration.ofSeconds(amount);
             case "m" -> Duration.ofMinutes(amount);
             case "h" -> Duration.ofHours(amount);
-            default -> throw new ScenarioParseException(path + " has unknown duration unit");
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " has unknown duration unit");
         };
     }
 
@@ -288,14 +288,14 @@ final class ScenarioActionParser {
         }
         Object raw = map.get("count");
         if (!(raw instanceof Boolean bool)) {
-            throw new ScenarioParseException(path + ".count must be a boolean");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".count", path + ".count must be a boolean");
         }
         return bool;
     }
 
     private static String requireNonBlankString(Object value, String path) {
         if (!(value instanceof String text) || text.isBlank()) {
-            throw new ScenarioParseException(path + " must be a non-blank string");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a non-blank string");
         }
         return text;
     }

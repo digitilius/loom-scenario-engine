@@ -42,12 +42,12 @@ final class VisibleWhenParser {
             return null;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknownKey(map, FIELDS, path);
         if (!map.containsKey("key")) {
-            throw new ScenarioParseException(path + ".key is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".key", path + ".key is required");
         }
         String key = YamlValues.asNonBlankString(map.get("key"), path + ".key");
         int operators = 0;
@@ -65,7 +65,7 @@ final class VisibleWhenParser {
             operator = empty.value() ? VisibleWhen.Operator.EMPTY : VisibleWhen.Operator.FILLED;
         }
         if (operators != 1) {
-            throw new ScenarioParseException(path + " must contain exactly one operator");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one operator");
         }
         if (filled != null && filled.implicitTrue()) {
             warnImplicitTrue(path + ".filled", "filled");

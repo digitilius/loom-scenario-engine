@@ -57,27 +57,27 @@ public class FragmentYamlLoader {
             throw ScenarioYamlFactory.invalidYaml(source, ex);
         }
         if (loaded == null) {
-            throw new ScenarioParseException("Fragment YAML is empty in " + source);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_ROOT, source, "Fragment YAML is empty in " + source);
         }
         if (!(loaded instanceof Map<?, ?> raw)) {
-            throw new ScenarioParseException("Fragment YAML root must be a mapping in " + source);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_ROOT, source, "Fragment YAML root must be a mapping in " + source);
         }
         Map<String, Object> root = YamlValues.castMap(raw);
         for (String key : root.keySet()) {
             if (!"fragments".equals(key)) {
-                throw new ScenarioParseException("Fragment YAML root has unknown field in " + source + ": " + key);
+                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, source, "Fragment YAML root has unknown field in " + source + ": " + key);
             }
         }
         Object fragmentsRaw = root.get("fragments");
         if (fragmentsRaw == null) {
-            throw new ScenarioParseException("fragments is required in " + source);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, source, "fragments is required in " + source);
         }
         if (!(fragmentsRaw instanceof Map<?, ?> fragmentsMapRaw)) {
-            throw new ScenarioParseException("fragments must be a mapping in " + source);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, source, "fragments must be a mapping in " + source);
         }
         Map<String, Object> fragmentsMap = YamlValues.castMap(fragmentsMapRaw);
         if (fragmentsMap.isEmpty()) {
-            throw new ScenarioParseException("fragments must not be empty in " + source);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_ROOT, source, "fragments must not be empty in " + source);
         }
         for (Map.Entry<String, Object> entry : fragmentsMap.entrySet()) {
             registry.register(parseFragment(entry.getKey(), entry.getValue(), source + ".fragments." + entry.getKey()));
@@ -86,25 +86,28 @@ public class FragmentYamlLoader {
 
     private ScenarioFragment parseFragment(String name, Object raw, String path) {
         if (name == null || name.isBlank()) {
-            throw new ScenarioParseException("Fragment name must not be blank at " + path);
+            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Fragment name must not be blank at " + path);
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         for (String key : map.keySet()) {
             if (!"params".equals(key) && !"body".equals(key) && !"actions".equals(key)) {
-                throw new ScenarioParseException(path + " has unknown field: " + key);
+                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
             }
         }
         if (map.containsKey("name")) {
-            throw new ScenarioParseException(path + " must not contain a name field; name is the map key");
+            throw ScenarioParseException.of(
+                    DiagnosticCode.YAML_UNKNOWN_FIELD,
+                    path,
+                    path + " must not contain a name field; name is the map key");
         }
 
         List<Map<String, Object>> body = parseRawRows(map.get("body"), path + ".body");
         List<Map<String, Object>> actions = parseRawRows(map.get("actions"), path + ".actions");
         if (body.isEmpty() && actions.isEmpty()) {
-            throw new ScenarioParseException(path + " must declare body and/or actions");
+            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, path + " must declare body and/or actions");
         }
 
         FragmentPlaceholders.rejectNestedFragments(body, path + ".body");
@@ -115,8 +118,7 @@ public class FragmentYamlLoader {
         used.addAll(FragmentPlaceholders.collect(body));
         used.addAll(FragmentPlaceholders.collect(actions));
         if (!declared.equals(used)) {
-            throw new ScenarioParseException(
-                    path + " params mismatch: declared=" + declared + ", used placeholders=" + used);
+            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, path + " params mismatch: declared=" + declared + ", used placeholders=" + used);
         }
 
         return new ScenarioFragment(name, declared, body, actions);
@@ -127,16 +129,16 @@ public class FragmentYamlLoader {
             return Set.of();
         }
         if (!(raw instanceof List<?> list)) {
-            throw new ScenarioParseException(path + " must be a list");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list");
         }
         Set<String> params = new LinkedHashSet<>();
         for (int i = 0; i < list.size(); i++) {
             Object item = list.get(i);
             if (!(item instanceof String name) || name.isBlank()) {
-                throw new ScenarioParseException(path + "[" + i + "] must be a non-blank string");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a non-blank string");
             }
             if (!params.add(name)) {
-                throw new ScenarioParseException(path + " has duplicate parameter: " + name);
+                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, path + " has duplicate parameter: " + name);
             }
         }
         return params;
@@ -147,17 +149,17 @@ public class FragmentYamlLoader {
             return List.of();
         }
         if (!(raw instanceof List<?> list)) {
-            throw new ScenarioParseException(path + " must be a list");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list");
         }
         List<Map<String, Object>> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             Object item = list.get(i);
             if (!(item instanceof Map<?, ?> mapRaw)) {
-                throw new ScenarioParseException(path + "[" + i + "] must be a mapping");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a mapping");
             }
             Map<String, Object> map = YamlValues.castMap(mapRaw);
             if (map.size() != 1 || !map.containsKey("row")) {
-                throw new ScenarioParseException(path + "[" + i + "] must contain exactly one key: row");
+                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + "[" + i + "]", path + "[" + i + "] must contain exactly one key: row");
             }
             Object rowRaw = map.get("row");
             if (rowRaw instanceof List<?>) {
@@ -168,18 +170,18 @@ public class FragmentYamlLoader {
                 Map<String, Object> rowMap = YamlValues.castMap(rowMapRaw);
                 RowSyntax.requireItems(rowMap, path + "[" + i + "].row");
                 if (rowMap.containsKey("visible") && !(rowMap.get("visible") instanceof Boolean)) {
-                    throw new ScenarioParseException(path + "[" + i + "].row.visible must be a boolean");
+                    throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "].row.visible must be a boolean");
                 }
                 if (rowMap.containsKey("id")) {
                     Object idRaw = rowMap.get("id");
                     if (!(idRaw instanceof String id) || id.isBlank()) {
-                        throw new ScenarioParseException(path + "[" + i + "].row.id must be a non-blank string");
+                        throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "].row.id must be a non-blank string");
                     }
                 }
                 rows.add(Map.copyOf(map));
                 continue;
             }
-            throw new ScenarioParseException(path + "[" + i + "].row must be a list or a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + "[" + i + "]", path + "[" + i + "].row must be a list or a mapping");
         }
         return List.copyOf(rows);
     }

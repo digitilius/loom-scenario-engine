@@ -66,6 +66,21 @@ final class ScenarioYamlFactory {
      * {@link ScenarioParseException} and always learn which document failed.
      */
     static ScenarioParseException invalidYaml(String source, YAMLException cause) {
-        return new ScenarioParseException(source + " is not valid YAML: " + cause.getMessage(), cause);
+        String message = source + " is not valid YAML: " + cause.getMessage();
+        return ScenarioParseException.of(classifyYamlFailure(cause), source, message, cause);
+    }
+
+    static DiagnosticCode classifyYamlFailure(YAMLException cause) {
+        String detail = cause.getMessage() == null ? "" : cause.getMessage();
+        String lower = detail.toLowerCase();
+        if (lower.contains("duplicate") && lower.contains("key")) {
+            return DiagnosticCode.YAML_DUPLICATE_KEY;
+        }
+        if (lower.contains("exceeds the limit")
+                || lower.contains("aliases for non-scalar")
+                || lower.contains("nesting depth")) {
+            return DiagnosticCode.YAML_LIMIT;
+        }
+        return DiagnosticCode.YAML_SYNTAX;
     }
 }
