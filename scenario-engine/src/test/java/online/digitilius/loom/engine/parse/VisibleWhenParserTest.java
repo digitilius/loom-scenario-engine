@@ -105,7 +105,7 @@ class VisibleWhenParserTest {
             assertExactlyOne(nulls, "multi.both-null");
             assertThrows(
                     ScenarioParseException.class,
-                    () -> VisibleWhenParser.parse(
+                    () -> VisibleWhenParser.parse(ParseContext.failFast("test"),
                             Map.of("key", "user.name", "filled", Boolean.FALSE, "eq", "x"),
                             "multi.filled-false-and-eq"));
         });
@@ -114,14 +114,14 @@ class VisibleWhenParserTest {
 
     @Test
     void missingKeyAndNonMappingFail() {
-        assertNull(VisibleWhenParser.parse(null, "absent"));
+        assertNull(VisibleWhenParser.parse(ParseContext.failFast("test"), null, "absent"));
         ScenarioParseException type = assertThrows(
                 ScenarioParseException.class,
-                () -> VisibleWhenParser.parse("filled", "shape.text"));
+                () -> VisibleWhenParser.parse(ParseContext.failFast("test"), "filled", "shape.text"));
         assertTrue(type.getMessage().contains("must be a mapping"), type.getMessage());
         ScenarioParseException key = assertThrows(
                 ScenarioParseException.class,
-                () -> VisibleWhenParser.parse(Map.of("filled", Boolean.TRUE), "shape.no-key"));
+                () -> VisibleWhenParser.parse(ParseContext.failFast("test"), Map.of("filled", Boolean.TRUE), "shape.no-key"));
         assertTrue(key.getMessage().contains("shape.no-key.key is required"), key.getMessage());
     }
 
@@ -129,7 +129,7 @@ class VisibleWhenParserTest {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("key", "user.name");
         map.put(operator, value);
-        return VisibleWhenParser.parse(map, path);
+        return VisibleWhenParser.parse(ParseContext.failFast("test"), map, path);
     }
 
     private static void assertBoolean(String operator, Object value, String path) {
@@ -149,7 +149,7 @@ class VisibleWhenParserTest {
     private static void assertExactlyOne(Map<String, Object> map, String path) {
         ScenarioParseException ex = assertThrows(
                 ScenarioParseException.class,
-                () -> VisibleWhenParser.parse(map, path));
+                () -> VisibleWhenParser.parse(ParseContext.failFast("test"), map, path));
         assertTrue(ex.getMessage().contains("must contain exactly one operator"), ex.getMessage());
     }
 

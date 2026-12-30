@@ -1,12 +1,12 @@
 /*
  * Copyright 2026 Stanislav Makarov
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- * 
+ *
  *     http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -41,6 +41,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -119,40 +120,94 @@ public final class ScenarioYamlLoader {
         if (!(loaded instanceof Map<?, ?> raw)) {
             throw ScenarioParseException.of(DiagnosticCode.YAML_ROOT, source, source + ": scenario YAML root must be a mapping");
         }
-        return parseScenario(YamlValues.castMap(raw), source);
+        ParseContext ctx = ParseContext.failFast(source);
+        ScenarioDefinition definition = parseScenario(ctx, YamlValues.castMap(raw), source);
+        if (definition == null) {
+            throw new IllegalStateException("fail-fast parse produced no definition and no exception");
+        }
+        return definition;
     }
 
-    private ScenarioDefinition parseScenario(Map<String, Object> root, String source) {
+    /**
+     * Collects every issue of one scenario document. Package-private until the public facade lands.
+     * {@link #load} stays fail-fast and still throws on the first issue.
+     */
+    ValidationReport collectFromString(String yamlContent) {
+        if (yamlContent == null || yamlContent.isBlank()) {
+            ParseContext ctx = ParseContext.collect(STRING_SOURCE);
+            ctx.fail(DiagnosticCode.YAML_ROOT, STRING_SOURCE, STRING_SOURCE + ": scenario YAML must not be blank");
+            return ctx.report();
+        }
+        return collect(
+                new java.io.ByteArrayInputStream(
+                        yamlContent.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                STRING_SOURCE);
+    }
+
+    /**
+     * Collects every issue of one scenario document named {@code source}.
+     */
+    ValidationReport collect(InputStream in, String source) {
+        ParseContext ctx = ParseContext.collect(source);
+        Object loaded;
+        try {
+            loaded = yaml.load(in);
+        } catch (YAMLException ex) {
+            ctx.add(ScenarioYamlFactory.invalidYaml(source, ex));
+            return ctx.report();
+        }
+        if (!(loaded instanceof Map<?, ?> raw)) {
+            ctx.fail(DiagnosticCode.YAML_ROOT, source, source + ": scenario YAML root must be a mapping");
+            return ctx.report();
+        }
+        parseScenario(ctx, YamlValues.castMap(raw), source);
+        return ctx.report();
+    }
+
+    private ScenarioDefinition parseScenario(ParseContext ctx, Map<String, Object> root, String source) {
         String rootPath = source + ": root";
-        YamlValues.rejectUnknown(root, ROOT_FIELDS, rootPath);
-        String id = YamlValues.requireString(root, "id", rootPath + ".id");
-        String start = YamlValues.requireString(root, "start", rootPath + ".start");
+        YamlValues.rejectUnknown(ctx, root, ROOT_FIELDS, rootPath);
+        String id = YamlValues.requireString(ctx, root, "id", rootPath + ".id");
+        String start = YamlValues.requireString(ctx, root, "start", rootPath + ".start");
         boolean resumable = false;
         if (root.containsKey("resumable")) {
-            resumable = YamlValues.asBoolean(root.get("resumable"), rootPath + ".resumable");
+            resumable = YamlValues.asBoolean(ctx, root.get("resumable"), rootPath + ".resumable")
+                    .orElse(false);
         }
         Object stepsRaw = root.get("steps");
-        if (stepsRaw == null) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, rootPath + ".steps", rootPath + ".steps is required");
-        }
-        if (!(stepsRaw instanceof Map<?, ?> stepsMapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, rootPath + ".steps", rootPath + ".steps must be a mapping");
-        }
-        Map<String, Object> stepsMap = YamlValues.castMap(stepsMapRaw);
         Map<String, ScenarioStep> steps = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : stepsMap.entrySet()) {
-            steps.put(entry.getKey(), parseStep(entry.getValue(), source + ": steps." + entry.getKey()));
+        Set<String> declaredSteps = new LinkedHashSet<>();
+        boolean stepsUsable = false;
+        if (stepsRaw == null) {
+            ctx.fail(DiagnosticCode.YAML_REQUIRED, rootPath + ".steps", rootPath + ".steps is required");
+        } else if (!(stepsRaw instanceof Map<?, ?> stepsMapRaw)) {
+            ctx.fail(DiagnosticCode.YAML_TYPE, rootPath + ".steps", rootPath + ".steps must be a mapping");
+        } else {
+            stepsUsable = true;
+            Map<String, Object> stepsMap = YamlValues.castMap(stepsMapRaw);
+            for (Map.Entry<String, Object> entry : stepsMap.entrySet()) {
+                declaredSteps.add(entry.getKey());
+                ScenarioStep step = parseStep(ctx, entry.getValue(), source + ": steps." + entry.getKey());
+                if (step != null) {
+                    steps.put(entry.getKey(), step);
+                }
+            }
         }
-        if (!steps.containsKey(start)) {
-            throw ScenarioParseException.of(DiagnosticCode.REF_START, rootPath, rootPath + " start step not found: " + start);
+        if (stepsUsable && start != null && !declaredSteps.contains(start)) {
+            ctx.fail(DiagnosticCode.REF_START, rootPath, rootPath + " start step not found: " + start);
         }
-        validateStepNavigation(steps, source);
-        validateGotoTargets(steps, source);
-        ParsedHeader parsedHeader = parseHeader(root.get("header"), source + ": header");
-        validateUniqueRowIds(parsedHeader.rows(), List.of(), source + ": header");
+        if (stepsUsable) {
+            validateStepNavigation(ctx, steps, declaredSteps, source);
+            validateGotoTargets(ctx, steps, declaredSteps, source);
+        }
+        ParsedHeader parsedHeader = parseHeader(ctx, root.get("header"), source + ": header");
+        validateUniqueRowIds(ctx, parsedHeader.rows(), List.of(), source + ": header");
         for (Map.Entry<String, ScenarioStep> entry : steps.entrySet()) {
             validateToastSlots(
-                    parsedHeader.rows(), entry.getValue().body(), source + ": steps." + entry.getKey());
+                    ctx, parsedHeader.rows(), entry.getValue().body(), source + ": steps." + entry.getKey());
+        }
+        if (ctx.hasErrors() || id == null || start == null || !stepsUsable) {
+            return null;
         }
         return new ScenarioDefinition(id, start, resumable, parsedHeader.rows(), parsedHeader.image(), Map.copyOf(steps));
     }
@@ -160,136 +215,175 @@ public final class ScenarioYamlLoader {
     private record ParsedHeader(List<ScenarioRow> rows, ScenarioStepImage image) {
     }
 
-    private ScenarioStep parseStep(Object raw, String path) {
+    private ScenarioStep parseStep(ParseContext ctx, Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            return null;
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
-        YamlValues.rejectUnknown(map, STEP_FIELDS, path);
+        YamlValues.rejectUnknown(ctx, map, STEP_FIELDS, path);
         List<ScenarioRow> body =
-                parseRows(map.get("body"), path + ".body", false, ScenarioItemParser.Section.BODY);
+                parseRows(ctx, map.get("body"), path + ".body", false, ScenarioItemParser.Section.BODY);
         List<ScenarioRow> actions =
-                parseRows(map.get("actions"), path + ".actions", true, ScenarioItemParser.Section.ACTIONS);
-        validateUniqueRowIds(body, actions, path);
-        validatePollItems(body, path + ".body");
-        ScenarioInputDefinition input = ScenarioInputParser.parse(map.get("input"), path + ".input");
-        String query = map.containsKey("query") ? YamlValues.asString(map.get("query"), path + ".query") : null;
+                parseRows(ctx, map.get("actions"), path + ".actions", true, ScenarioItemParser.Section.ACTIONS);
+        if (body == null) {
+            body = List.of();
+        }
+        if (actions == null) {
+            actions = List.of();
+        }
+        validateUniqueRowIds(ctx, body, actions, path);
+        validatePollItems(ctx, body, path + ".body");
+        ScenarioInputDefinition input = ScenarioInputParser.parse(ctx, map.get("input"), path + ".input");
+        String query = null;
+        if (map.containsKey("query")) {
+            query = YamlValues.asString(ctx, map.get("query"), path + ".query");
+        }
         String next = map.containsKey("next")
-                ? YamlValues.asNonBlankString(map.get("next"), path + ".next")
+                ? YamlValues.asNonBlankString(ctx, map.get("next"), path + ".next")
                 : null;
         if (input != null && input.details() != null && next != null) {
-            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path + ".next", path + ".next is not allowed when input.details is set");
+            ctx.fail(DiagnosticCode.ROW_SHAPE, path + ".next", path + ".next is not allowed when input.details is set");
         }
-        ScenarioCallDefinition call = parseCall(map.get("call"), path + ".call");
-        ScenarioStepImage image = parseImage(map.get("image"), path + ".image");
-        ScenarioLoadSpec load = parseLoad(map.get("load"), path + ".load");
+        ScenarioCallDefinition call = parseCall(ctx, map.get("call"), path + ".call");
+        ScenarioStepImage image = parseImage(ctx, map.get("image"), path + ".image");
+        ScenarioLoadSpec load = parseLoad(ctx, map.get("load"), path + ".load");
         if (input != null && input.details() != null && input.commit() != null) {
-            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path + ".input.commit", path + ".input.commit is not allowed when input.details is set");
+            ctx.fail(DiagnosticCode.ROW_SHAPE, path + ".input.commit", path + ".input.commit is not allowed when input.details is set");
         }
         return new ScenarioStep(body, actions, input, query, next, call, image, load);
     }
 
-    private ScenarioLoadSpec parseLoad(Object raw, String path) {
+    private ScenarioLoadSpec parseLoad(ParseContext ctx, Object raw, String path) {
         if (raw == null) {
             return null;
         }
         if (raw instanceof Map<?, ?>) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a string");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a string");
+            return null;
         }
-        return new ScenarioLoadSpec(YamlValues.asNonBlankString(raw, path));
+        String name = YamlValues.asNonBlankString(ctx, raw, path);
+        return name == null ? null : new ScenarioLoadSpec(name);
     }
 
-    private ScenarioStepImage parseImage(Object raw, String path) {
+    private ScenarioStepImage parseImage(ParseContext ctx, Object raw, String path) {
         if (raw == null) {
             return null;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            return null;
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
-        YamlValues.rejectUnknown(map, IMAGE_FIELDS, path);
+        YamlValues.rejectUnknown(ctx, map, IMAGE_FIELDS, path);
         if (!map.containsKey("classpath")) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".classpath", path + ".classpath is required");
+            ctx.fail(DiagnosticCode.YAML_REQUIRED, path + ".classpath", path + ".classpath is required");
+            return null;
         }
-        return new ScenarioStepImage(YamlValues.asNonBlankString(map.get("classpath"), path + ".classpath"));
+        String classpath = YamlValues.asNonBlankString(ctx, map.get("classpath"), path + ".classpath");
+        return classpath == null ? null : new ScenarioStepImage(classpath);
     }
 
-    private void validateStepNavigation(Map<String, ScenarioStep> steps, String source) {
+    private void validateStepNavigation(
+            ParseContext ctx,
+            Map<String, ScenarioStep> steps,
+            Set<String> declaredSteps,
+            String source
+    ) {
         for (Map.Entry<String, ScenarioStep> entry : steps.entrySet()) {
             ScenarioStep step = entry.getValue();
             String path = source + ": steps." + entry.getKey();
-            if (step.next() != null && !steps.containsKey(step.next())) {
-                throw ScenarioParseException.of(DiagnosticCode.REF_STEP, path + ".next", path + ".next references unknown step: " + step.next());
+            if (step.next() != null && !declaredSteps.contains(step.next())) {
+                ctx.fail(DiagnosticCode.REF_STEP, path + ".next", path + ".next references unknown step: " + step.next());
             }
         }
     }
 
-    private void validateGotoTargets(Map<String, ScenarioStep> steps, String source) {
-        Set<String> stepIds = steps.keySet();
+    private void validateGotoTargets(
+            ParseContext ctx,
+            Map<String, ScenarioStep> steps,
+            Set<String> declaredSteps,
+            String source
+    ) {
         for (Map.Entry<String, ScenarioStep> entry : steps.entrySet()) {
             String path = source + ": steps." + entry.getKey();
-            validateGotoTargets(entry.getValue().body(), stepIds, path + ".body");
-            validateGotoTargets(entry.getValue().actions(), stepIds, path + ".actions");
+            validateGotoTargets(ctx, entry.getValue().body(), declaredSteps, path + ".body");
+            validateGotoTargets(ctx, entry.getValue().actions(), declaredSteps, path + ".actions");
         }
     }
 
-    private void validateGotoTargets(List<ScenarioRow> rows, Set<String> stepIds, String path) {
+    private void validateGotoTargets(
+            ParseContext ctx,
+            List<ScenarioRow> rows,
+            Set<String> declaredSteps,
+            String path
+    ) {
         for (ScenarioRow row : rows) {
             for (ScenarioItem item : row.items()) {
                 if (item instanceof ScenarioButtonItem button
                         && button.action() instanceof GotoAction gotoAction
-                        && !stepIds.contains(gotoAction.step())) {
-                    throw ScenarioParseException.of(DiagnosticCode.REF_STEP, path, path + " goto references unknown step: " + gotoAction.step());
+                        && !declaredSteps.contains(gotoAction.step())) {
+                    ctx.fail(DiagnosticCode.REF_STEP, path, path + " goto references unknown step: " + gotoAction.step());
                 }
             }
         }
     }
 
-    private ScenarioCallDefinition parseCall(Object raw, String path) {
+    private ScenarioCallDefinition parseCall(ParseContext ctx, Object raw, String path) {
         if (raw == null) {
             return null;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            return null;
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
-        YamlValues.rejectUnknown(map, CALL_FIELDS, path);
-        String type = YamlValues.requireString(map, "type", path + ".type");
-        if (!"scenario".equals(type)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".type", path + ".type must be scenario");
+        YamlValues.rejectUnknown(ctx, map, CALL_FIELDS, path);
+        String type = YamlValues.requireString(ctx, map, "type", path + ".type");
+        if (type != null && !"scenario".equals(type)) {
+            ctx.fail(DiagnosticCode.YAML_TYPE, path + ".type", path + ".type must be scenario");
         }
-        String id = YamlValues.asNonBlankString(map.get("id"), path + ".id");
-        boolean headerInherit = HeaderInheritParser.parse(map.get("header"), path + ".header");
-        List<String> in = InKeysParser.parseOptional(map.get("in"), path + ".in");
+        String id = YamlValues.asNonBlankString(ctx, map.get("id"), path + ".id");
+        boolean headerInherit = HeaderInheritParser.parse(ctx, map.get("header"), path + ".header");
+        List<String> in = InKeysParser.parseOptional(ctx, map.get("in"), path + ".in");
+        if (type == null || !"scenario".equals(type) || id == null) {
+            return null;
+        }
         return new ScenarioCallDefinition(id, headerInherit, in);
     }
 
-    private void validateUniqueRowIds(List<ScenarioRow> body, List<ScenarioRow> actions, String path) {
+    private void validateUniqueRowIds(
+            ParseContext ctx,
+            List<ScenarioRow> body,
+            List<ScenarioRow> actions,
+            String path
+    ) {
         Set<String> seen = new HashSet<>();
         for (ScenarioRow row : body) {
-            registerRowId(row, seen, path);
+            registerRowId(ctx, row, seen, path);
         }
         for (ScenarioRow row : actions) {
-            registerRowId(row, seen, path);
+            registerRowId(ctx, row, seen, path);
         }
     }
 
-    private void registerRowId(ScenarioRow row, Set<String> seen, String path) {
+    private void registerRowId(ParseContext ctx, ScenarioRow row, Set<String> seen, String path) {
         String id = row.id();
         if (id == null || id.isBlank()) {
             return;
         }
         if (!seen.add(id)) {
-            throw ScenarioParseException.of(DiagnosticCode.ROW_ID_DUPLICATE, path, path + " has duplicate row id: " + id);
+            ctx.fail(DiagnosticCode.ROW_ID_DUPLICATE, path, path + " has duplicate row id: " + id);
         }
     }
 
-    private ParsedHeader parseHeader(Object raw, String fieldName) {
+    private ParsedHeader parseHeader(ParseContext ctx, Object raw, String fieldName) {
         if (raw == null) {
             return new ParsedHeader(List.of(), null);
         }
         if (!(raw instanceof List<?> list)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, fieldName, fieldName + " must be a list");
+            ctx.fail(DiagnosticCode.YAML_TYPE, fieldName, fieldName + " must be a list");
+            return new ParsedHeader(List.of(), null);
         }
         List<ScenarioRow> rows = new ArrayList<>();
         ScenarioStepImage image = null;
@@ -297,71 +391,95 @@ public final class ScenarioYamlLoader {
             String path = fieldName + "[" + i + "]";
             Object entry = list.get(i);
             if (!(entry instanceof Map<?, ?> mapRaw)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+                continue;
             }
             Map<String, Object> map = YamlValues.castMap(mapRaw);
             if (map.size() != 1) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row, fragment, or image");
+                ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row, fragment, or image");
+                continue;
             }
             if (map.containsKey("image")) {
                 if (image != null) {
-                    throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, fieldName, fieldName + " must contain at most one image entry");
+                    ctx.fail(DiagnosticCode.ROW_SHAPE, fieldName, fieldName + " must contain at most one image entry");
+                    continue;
                 }
-                image = parseImage(map.get("image"), path + ".image");
+                image = parseImage(ctx, map.get("image"), path + ".image");
                 continue;
             }
             if (map.containsKey("fragment")) {
                 List<Map<String, Object>> expanded = expandFragment(
-                        map.get("fragment"), path, ScenarioItemParser.Section.HEADER);
+                        ctx, map.get("fragment"), path, ScenarioItemParser.Section.HEADER);
                 for (int j = 0; j < expanded.size(); j++) {
-                    rows.add(parseRow(
-                            expanded.get(j), path + ".expanded[" + j + "]", ScenarioItemParser.Section.HEADER));
+                    ScenarioRow row = parseRow(
+                            ctx, expanded.get(j), path + ".expanded[" + j + "]", ScenarioItemParser.Section.HEADER);
+                    if (row != null) {
+                        rows.add(row);
+                    }
                 }
                 continue;
             }
             if (map.containsKey("row")) {
-                rows.add(parseRow(map, path, ScenarioItemParser.Section.HEADER));
+                ScenarioRow row = parseRow(ctx, map, path, ScenarioItemParser.Section.HEADER);
+                if (row != null) {
+                    rows.add(row);
+                }
                 continue;
             }
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row, fragment, or image");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row, fragment, or image");
         }
         return new ParsedHeader(List.copyOf(rows), image);
     }
 
     private List<ScenarioRow> parseRows(
-            Object raw, String fieldName, boolean optional, ScenarioItemParser.Section section) {
+            ParseContext ctx,
+            Object raw,
+            String fieldName,
+            boolean optional,
+            ScenarioItemParser.Section section
+    ) {
         if (raw == null) {
             if (optional) {
                 return List.of();
             }
-            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, fieldName, fieldName + " is required");
+            ctx.fail(DiagnosticCode.YAML_REQUIRED, fieldName, fieldName + " is required");
+            return null;
         }
         if (!(raw instanceof List<?> list)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, fieldName, fieldName + " must be a list");
+            ctx.fail(DiagnosticCode.YAML_TYPE, fieldName, fieldName + " must be a list");
+            return null;
         }
         List<ScenarioRow> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             String path = fieldName + "[" + i + "]";
             Object entry = list.get(i);
             if (!(entry instanceof Map<?, ?> mapRaw)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+                continue;
             }
             Map<String, Object> map = YamlValues.castMap(mapRaw);
             if (map.size() != 1) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row or fragment");
+                ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row or fragment");
+                continue;
             }
             if (map.containsKey("fragment")) {
-                List<Map<String, Object>> expanded = expandFragment(map.get("fragment"), path, section);
+                List<Map<String, Object>> expanded = expandFragment(ctx, map.get("fragment"), path, section);
                 for (int j = 0; j < expanded.size(); j++) {
-                    rows.add(parseRow(expanded.get(j), path + ".expanded[" + j + "]", section));
+                    ScenarioRow row = parseRow(ctx, expanded.get(j), path + ".expanded[" + j + "]", section);
+                    if (row != null) {
+                        rows.add(row);
+                    }
                 }
                 continue;
             }
             if (map.containsKey("row")) {
-                rows.add(parseRow(map, path, section));
+                ScenarioRow row = parseRow(ctx, map, path, section);
+                if (row != null) {
+                    rows.add(row);
+                }
                 continue;
             }
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row or fragment");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row or fragment");
         }
         return List.copyOf(rows);
     }
@@ -371,51 +489,66 @@ public final class ScenarioYamlLoader {
      * {@code body} or {@code actions} and knows nothing about headers.
      */
     private List<Map<String, Object>> expandFragment(
-            Object raw, String path, ScenarioItemParser.Section section) {
+            ParseContext ctx,
+            Object raw,
+            String path,
+            ScenarioItemParser.Section section
+    ) {
         if (!(raw instanceof Map<?, ?> fragmentMapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".fragment", path + ".fragment must be a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path + ".fragment", path + ".fragment must be a mapping");
+            return List.of();
         }
         FragmentResolver.Section fragmentSection = section == ScenarioItemParser.Section.ACTIONS
                 ? FragmentResolver.Section.ACTIONS
                 : FragmentResolver.Section.BODY;
-        return fragmentResolver.expand(YamlValues.castMap(fragmentMapRaw), fragmentSection, path + ".fragment");
+        return fragmentResolver.expand(ctx, YamlValues.castMap(fragmentMapRaw), fragmentSection, path + ".fragment");
     }
 
-    private ScenarioRow parseRow(Object raw, String path, ScenarioItemParser.Section section) {
+    private ScenarioRow parseRow(ParseContext ctx, Object raw, String path, ScenarioItemParser.Section section) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping with a row key");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping with a row key");
+            return null;
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         if (map.size() != 1 || !map.containsKey("row")) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one key: row");
+            return null;
         }
         Object rowRaw = map.get("row");
         if (rowRaw instanceof List<?> itemsRaw) {
-            return new ScenarioRow(ScenarioItemParser.parseRowItems(itemsRaw, path + ".row", section));
+            return new ScenarioRow(ScenarioItemParser.parseRowItems(ctx, itemsRaw, path + ".row", section));
         }
         if (rowRaw instanceof Map<?, ?> rowMapRaw) {
-            return parseMappingRow(YamlValues.castMap(rowMapRaw), path + ".row", section);
+            return parseMappingRow(ctx, YamlValues.castMap(rowMapRaw), path + ".row", section);
         }
-        throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path + ".row", path + ".row must be a list or a mapping");
+        ctx.fail(DiagnosticCode.YAML_SHAPE, path + ".row", path + ".row must be a list or a mapping");
+        return null;
     }
 
     private ScenarioRow parseMappingRow(
-            Map<String, Object> rowMap, String path, ScenarioItemParser.Section section) {
-        List<?> itemsList = RowSyntax.requireItems(rowMap, path);
+            ParseContext ctx,
+            Map<String, Object> rowMap,
+            String path,
+            ScenarioItemParser.Section section
+    ) {
+        List<?> itemsList = RowSyntax.requireItems(ctx, rowMap, path);
         String id = null;
         if (rowMap.containsKey("id")) {
-            id = YamlValues.asNonBlankString(rowMap.get("id"), path + ".id");
+            id = YamlValues.asNonBlankString(ctx, rowMap.get("id"), path + ".id");
         }
         boolean visible = true;
         if (rowMap.containsKey("visible")) {
-            visible = YamlValues.asBoolean(rowMap.get("visible"), path + ".visible");
+            visible = YamlValues.asBoolean(ctx, rowMap.get("visible"), path + ".visible").orElse(true);
         }
-        VisibleWhen visibleWhen = VisibleWhenParser.parse(rowMap.get("visibleWhen"), path + ".visibleWhen");
+        VisibleWhen visibleWhen = VisibleWhenParser.parse(ctx, rowMap.get("visibleWhen"), path + ".visibleWhen");
+        if (itemsList == null) {
+            return null;
+        }
         return new ScenarioRow(
-                id, visible, visibleWhen, ScenarioItemParser.parseRowItems(itemsList, path + ".items", section));
+                id, visible, visibleWhen, ScenarioItemParser.parseRowItems(ctx, itemsList, path + ".items", section));
     }
 
-    private void validatePollItems(List<ScenarioRow> body, String path) {
+    private void validatePollItems(ParseContext ctx, List<ScenarioRow> body, String path) {
         int pollCount = 0;
         for (ScenarioRow row : body) {
             for (ScenarioItem item : row.items()) {
@@ -425,7 +558,7 @@ public final class ScenarioYamlLoader {
             }
         }
         if (pollCount > 1) {
-            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path, path + " must contain at most one poll or quiz item");
+            ctx.fail(DiagnosticCode.ROW_SHAPE, path, path + " must contain at most one poll or quiz item");
         }
     }
 
@@ -435,10 +568,15 @@ public final class ScenarioYamlLoader {
      * placeholder is already rejected while its row is parsed, so the limit stays a property of the
      * frame rather than of one section.
      */
-    private void validateToastSlots(List<ScenarioRow> headerRows, List<ScenarioRow> body, String path) {
+    private void validateToastSlots(
+            ParseContext ctx,
+            List<ScenarioRow> headerRows,
+            List<ScenarioRow> body,
+            String path
+    ) {
         int toastCount = countToastSlots(headerRows) + countToastSlots(body);
         if (toastCount > 1) {
-            throw ScenarioParseException.of(DiagnosticCode.ROW_SHAPE, path, path + " must contain at most one toast placeholder");
+            ctx.fail(DiagnosticCode.ROW_SHAPE, path, path + " must contain at most one toast placeholder");
         }
     }
 

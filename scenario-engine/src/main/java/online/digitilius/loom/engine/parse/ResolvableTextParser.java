@@ -40,21 +40,23 @@ final class ResolvableTextParser {
      * Reads a value that defaults to a message key when written as a plain scalar, which is the
      * convention for prompts, pagination labels, and other operator-facing text.
      */
-    static ResolvableText parseMessageValue(Object raw, String path) {
+    static ResolvableText parseMessageValue(ParseContext ctx, Object raw, String path) {
         if (raw instanceof Map<?, ?>) {
-            return parseTextMap(YamlValues.castMap((Map<?, ?>) raw), path, true, true, true);
+            return parseTextMap(ctx, YamlValues.castMap((Map<?, ?>) raw), path, true, true, true);
         }
-        return ResolvableText.key(YamlValues.asNonBlankString(raw, path));
+        String key = YamlValues.asNonBlankString(ctx, raw, path);
+        return key == null ? null : ResolvableText.key(key);
     }
 
-    static ResolvableText parsePromptValue(Object raw, String path) {
+    static ResolvableText parsePromptValue(ParseContext ctx, Object raw, String path) {
         if (raw instanceof Map<?, ?>) {
-            return parsePromptMap(YamlValues.castMap((Map<?, ?>) raw), path);
+            return parsePromptMap(ctx, YamlValues.castMap((Map<?, ?>) raw), path);
         }
-        return ResolvableText.key(YamlValues.asNonBlankString(raw, path));
+        String key = YamlValues.asNonBlankString(ctx, raw, path);
+        return key == null ? null : ResolvableText.key(key);
     }
 
-    private static ResolvableText parsePromptMap(Map<String, Object> map, String path) {
+    private static ResolvableText parsePromptMap(ParseContext ctx, Map<String, Object> map, String path) {
         for (String key : map.keySet()) {
             if ("text".equals(key) || "textKey".equals(key) || "message".equals(key)) {
                 continue;
@@ -62,45 +64,67 @@ final class ResolvableTextParser {
             if ("args".equals(key) || "format".equals(key)) {
                 continue;
             }
-            throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
+            ctx.fail(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
         }
         boolean hasText = map.containsKey("text");
         boolean hasTextKey = map.containsKey("textKey");
         boolean hasMessage = map.containsKey("message");
         int keyCount = (hasText ? 1 : 0) + (hasTextKey ? 1 : 0) + (hasMessage ? 1 : 0);
         if (keyCount > 1) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must not contain more than one of text, textKey, and message");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must not contain more than one of text, textKey, and message");
+            return null;
         }
         if (keyCount == 0) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " requires text, textKey, or message");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " requires text, textKey, or message");
+            return null;
         }
         List<TextArg> args = map.containsKey("args")
-                ? parseArgs(map.get("args"), path + ".args")
+                ? parseArgs(ctx, map.get("args"), path + ".args")
                 : List.of();
         if (hasMessage) {
-            return ResolvableText.key(YamlValues.asNonBlankString(map.get("message"), path + ".message"), args);
+            String message = YamlValues.asNonBlankString(ctx, map.get("message"), path + ".message");
+            return message == null ? null : ResolvableText.key(message, args);
         }
-        return fromPair(map, "text", "textKey", path, args);
+        return fromPair(ctx, map, "text", "textKey", path, args);
     }
 
     /**
      * Rejects a mapping that fills both halves of a text pair, such as {@code label} and
      * {@code labelKey}.
      */
-    static void rejectBothForms(Map<String, Object> map, String literalKey, String keyKey, String path) {
+    static void rejectBothForms(
+            ParseContext ctx,
+            Map<String, Object> map,
+            String literalKey,
+            String keyKey,
+            String path
+    ) {
         if (map.containsKey(literalKey) && map.containsKey(keyKey)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must not contain both " + literalKey + " and " + keyKey);
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must not contain both " + literalKey + " and " + keyKey);
         }
     }
 
     /**
      * Requires exactly one half of a text pair, for the places where the text itself is mandatory.
+     *
+     * @return {@code false} when the pair is missing or duplicated
      */
-    static void requireOneForm(Map<String, Object> map, String literalKey, String keyKey, String path) {
-        rejectBothForms(map, literalKey, keyKey, path);
-        if (!map.containsKey(literalKey) && !map.containsKey(keyKey)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " requires " + literalKey + " or " + keyKey);
+    static boolean requireOneForm(
+            ParseContext ctx,
+            Map<String, Object> map,
+            String literalKey,
+            String keyKey,
+            String path
+    ) {
+        rejectBothForms(ctx, map, literalKey, keyKey, path);
+        if (map.containsKey(literalKey) && map.containsKey(keyKey)) {
+            return false;
         }
+        if (!map.containsKey(literalKey) && !map.containsKey(keyKey)) {
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " requires " + literalKey + " or " + keyKey);
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -108,6 +132,7 @@ final class ResolvableTextParser {
      * against the message bundle, the literal form is rendered as written.
      */
     static ResolvableText fromPair(
+            ParseContext ctx,
             Map<String, Object> map,
             String literalKey,
             String keyKey,
@@ -115,21 +140,28 @@ final class ResolvableTextParser {
             List<TextArg> args
     ) {
         if (map.containsKey(keyKey)) {
-            return ResolvableText.key(YamlValues.asNonBlankString(map.get(keyKey), path + "." + keyKey), args);
+            String key = YamlValues.asNonBlankString(ctx, map.get(keyKey), path + "." + keyKey);
+            return key == null ? null : ResolvableText.key(key, args);
         }
-        return ResolvableText.literal(YamlValues.asDisplayText(map.get(literalKey), path + "." + literalKey), args);
+        if (!map.containsKey(literalKey)) {
+            return null;
+        }
+        String text = YamlValues.asDisplayText(ctx, map.get(literalKey), path + "." + literalKey);
+        return text == null ? null : ResolvableText.literal(text, args);
     }
 
     static ResolvableText parseTextMap(
+            ParseContext ctx,
             Map<String, Object> map,
             String path,
             boolean allowArgs,
             boolean allowTextKey
     ) {
-        return parseTextMap(map, path, allowArgs, allowTextKey, false);
+        return parseTextMap(ctx, map, path, allowArgs, allowTextKey, false);
     }
 
     static ResolvableText parseTextMap(
+            ParseContext ctx,
             Map<String, Object> map,
             String path,
             boolean allowArgs,
@@ -146,61 +178,81 @@ final class ResolvableTextParser {
             if (allowFormat && "format".equals(key)) {
                 continue;
             }
-            throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
+            ctx.fail(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
         }
-        requireOneForm(map, "text", "textKey", path);
+        boolean oneForm = requireOneForm(ctx, map, "text", "textKey", path);
         if (map.containsKey("textKey") && !allowTextKey) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " does not support textKey");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " does not support textKey");
+            return null;
+        }
+        if (!oneForm) {
+            return null;
         }
         List<TextArg> args = allowArgs && map.containsKey("args")
-                ? parseArgs(map.get("args"), path + ".args")
+                ? parseArgs(ctx, map.get("args"), path + ".args")
                 : List.of();
-        return fromPair(map, "text", "textKey", path, args);
+        return fromPair(ctx, map, "text", "textKey", path, args);
     }
 
-    static List<TextArg> parseArgs(Object raw, String path) {
+    static List<TextArg> parseArgs(ParseContext ctx, Object raw, String path) {
         if (!(raw instanceof List<?> list)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a list");
+            return List.of();
         }
         List<TextArg> args = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
-            args.add(parseArg(list.get(i), path + "[" + i + "]"));
+            TextArg arg = parseArg(ctx, list.get(i), path + "[" + i + "]");
+            if (arg != null) {
+                args.add(arg);
+            }
         }
         return List.copyOf(args);
     }
 
-    private static TextArg parseArg(Object raw, String path) {
+    private static TextArg parseArg(ParseContext ctx, Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a mapping with ref or literal");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must be a mapping with ref or literal");
+            return null;
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         boolean hasRef = map.containsKey("ref");
         boolean hasLiteral = map.containsKey("literal");
         boolean hasFormat = map.containsKey("format");
         if (hasRef == hasLiteral) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one of ref or literal");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one of ref or literal");
+            return null;
         }
         if (hasLiteral) {
             if (hasFormat || map.size() != 1) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " literal argument must contain only literal");
+                ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " literal argument must contain only literal");
+                return null;
             }
             Object literal = map.get("literal");
             if (literal == null) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".literal", path + ".literal must not be null");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + ".literal", path + ".literal must not be null");
+                return null;
             }
             if (!(literal instanceof String || literal instanceof Number || literal instanceof Boolean)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".literal", path + ".literal must be a string, number, or boolean");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + ".literal", path + ".literal must be a string, number, or boolean");
+                return null;
             }
             return new TextArg.LiteralArg(literal);
         }
-        YamlValues.rejectUnknownKey(map, REF_ARG_FIELDS, path);
-        String refPath = YamlValues.asNonBlankString(map.get("ref"), path + ".ref");
+        YamlValues.rejectUnknownKey(ctx, map, REF_ARG_FIELDS, path);
+        String refPath = YamlValues.asNonBlankString(ctx, map.get("ref"), path + ".ref");
+        if (refPath == null) {
+            return null;
+        }
         if (!hasFormat) {
             return new TextArg.RefArg(refPath);
         }
-        String format = YamlValues.asNonBlankString(map.get("format"), path + ".format");
+        String format = YamlValues.asNonBlankString(ctx, map.get("format"), path + ".format");
+        if (format == null) {
+            return null;
+        }
         if (!SUPPORTED_ARG_FORMATS.contains(format)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".format", path + ".format has unsupported value: " + format);
+            ctx.fail(DiagnosticCode.YAML_TYPE, path + ".format", path + ".format has unsupported value: " + format);
+            return null;
         }
         return new TextArg.RefArg(refPath, format);
     }

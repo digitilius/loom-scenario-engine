@@ -30,18 +30,19 @@ final class HeaderInheritParser {
     private HeaderInheritParser() {
     }
 
-    static boolean parse(Object raw, String path) {
+    static boolean parse(ParseContext ctx, Object raw, String path) {
         if (raw == null) {
             return false;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            return false;
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
-        YamlValues.rejectUnknown(map, HEADER_FIELDS, path);
+        YamlValues.rejectUnknown(ctx, map, HEADER_FIELDS, path);
         if (!map.containsKey("inherit")) {
             return false;
         }
-        return YamlValues.asBoolean(map.get("inherit"), path + ".inherit");
+        return YamlValues.asBoolean(ctx, map.get("inherit"), path + ".inherit").orElse(false);
     }
 }

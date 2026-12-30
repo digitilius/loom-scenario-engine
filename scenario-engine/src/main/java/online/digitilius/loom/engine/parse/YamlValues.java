@@ -19,13 +19,16 @@ package online.digitilius.loom.engine.parse;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Scalar and mapping accessors shared by every parser of the scenario DSL.
  *
  * <p>Each accessor takes the dotted {@code path} of the value it reads so that a failure names the
- * exact place in the document instead of only its type.
+ * exact place in the document instead of only its type. On failure the accessor reports through
+ * {@link ParseContext}: fail-fast throws, collect returns {@code null} so the caller can keep
+ * checking neighbouring keys.
  */
 final class YamlValues {
 
@@ -37,10 +40,10 @@ final class YamlValues {
         return (Map<String, Object>) raw;
     }
 
-    static void rejectUnknown(Map<String, Object> map, Set<String> allowed, String path) {
+    static void rejectUnknown(ParseContext ctx, Map<String, Object> map, Set<String> allowed, String path) {
         for (String key : map.keySet()) {
             if (!allowed.contains(key)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
+                ctx.fail(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
             }
         }
     }
@@ -49,32 +52,38 @@ final class YamlValues {
      * Variant of {@link #rejectUnknown} for the blocks whose message has always said "key" rather
      * than "field". The wording is part of the published error text, so it stays as it is.
      */
-    static void rejectUnknownKey(Map<String, Object> map, Set<String> allowed, String path) {
+    static void rejectUnknownKey(ParseContext ctx, Map<String, Object> map, Set<String> allowed, String path) {
         for (String key : map.keySet()) {
             if (!allowed.contains(key)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown key: " + key);
+                ctx.fail(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown key: " + key);
             }
         }
     }
 
-    static String requireString(Map<String, Object> map, String key, String path) {
+    static String requireString(ParseContext ctx, Map<String, Object> map, String key, String path) {
         if (!map.containsKey(key)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path, path + " is required");
+            ctx.fail(DiagnosticCode.YAML_REQUIRED, path, path + " is required");
+            return null;
         }
-        return asString(map.get(key), path);
+        return asString(ctx, map.get(key), path);
     }
 
-    static String asString(Object value, String path) {
+    static String asString(ParseContext ctx, Object value, String path) {
         if (!(value instanceof String text)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a string");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a string");
+            return null;
         }
         return text;
     }
 
-    static String asNonBlankString(Object value, String path) {
-        String text = asString(value, path);
+    static String asNonBlankString(ParseContext ctx, Object value, String path) {
+        String text = asString(ctx, value, path);
+        if (text == null) {
+            return null;
+        }
         if (text.isBlank()) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
+            return null;
         }
         return text;
     }
@@ -84,43 +93,57 @@ final class YamlValues {
      * reasonable thing for a scenario author to write. Identifiers and message keys use
      * {@link #asString} instead, so a typo like {@code id: 123} stays an error.
      */
-    static String asDisplayText(Object value, String path) {
+    static String asDisplayText(ParseContext ctx, Object value, String path) {
         if (value instanceof String text) {
             return text;
         }
         if (value instanceof Number || value instanceof Boolean) {
             return value.toString();
         }
-        throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a string, number, or boolean");
+        ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a string, number, or boolean");
+        return null;
     }
 
-    static String asNonBlankDisplayText(Object value, String path) {
-        String text = asDisplayText(value, path);
+    static String asNonBlankDisplayText(ParseContext ctx, Object value, String path) {
+        String text = asDisplayText(ctx, value, path);
+        if (text == null) {
+            return null;
+        }
         if (text.isBlank()) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must not be blank");
+            return null;
         }
         return text;
     }
 
-    static boolean asBoolean(Object value, String path) {
+    static Optional<Boolean> asBoolean(ParseContext ctx, Object value, String path) {
         if (value instanceof Boolean bool) {
-            return bool;
+            return Optional.of(bool);
         }
-        throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a boolean");
+        ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a boolean");
+        return Optional.empty();
     }
 
-    static int asNonNegativeInt(Object value, String path) {
-        int parsed = asInt(value, path, "a non-negative integer");
+    static Integer asNonNegativeInt(ParseContext ctx, Object value, String path) {
+        Integer parsed = asInt(ctx, value, path, "a non-negative integer");
+        if (parsed == null) {
+            return null;
+        }
         if (parsed < 0) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a non-negative integer");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a non-negative integer");
+            return null;
         }
         return parsed;
     }
 
-    static int asPositiveInt(Object value, String path) {
-        int parsed = asInt(value, path, "a positive integer");
+    static Integer asPositiveInt(ParseContext ctx, Object value, String path) {
+        Integer parsed = asInt(ctx, value, path, "a positive integer");
+        if (parsed == null) {
+            return null;
+        }
         if (parsed <= 0) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a positive integer");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a positive integer");
+            return null;
         }
         return parsed;
     }
@@ -130,12 +153,14 @@ final class YamlValues {
      * one alike: a truncated {@code 1.5} would silently validate against a bound the author never
      * wrote.
      */
-    static long asLong(Object value, String path) {
+    static Long asLong(ParseContext ctx, Object value, String path) {
         if (!(value instanceof Number number) || !isWholeNumber(number)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be an integer");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be an integer");
+            return null;
         }
         if (number instanceof BigInteger big && big.bitLength() >= Long.SIZE) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must fit in a 64-bit integer");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must fit in a 64-bit integer");
+            return null;
         }
         return number.longValue();
     }
@@ -145,11 +170,12 @@ final class YamlValues {
      * way as a word would be: the counts are written unquoted everywhere, so a quoted one is a slip
      * worth reporting rather than a form to support.
      */
-    private static int asInt(Object value, String path, String requirement) {
+    private static Integer asInt(ParseContext ctx, Object value, String path, String requirement) {
         if (!(value instanceof Number number)
                 || !isWholeNumber(number)
                 || number.longValue() != number.intValue()) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be " + requirement);
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be " + requirement);
+            return null;
         }
         return number.intValue();
     }

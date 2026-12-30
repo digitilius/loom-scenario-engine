@@ -1,12 +1,12 @@
 /*
  * Copyright 2026 Stanislav Makarov
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- * 
+ *
  *     http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -52,61 +52,99 @@ public final class FragmentResolver {
      * Expands a {@code fragment:} list entry into raw {@code row:} maps after parameter substitution.
      * Optional call-site {@code id} / {@code visible} apply when the fragment expands to exactly one row.
      */
-    @SuppressWarnings("unchecked")
     public List<Map<String, Object>> expand(Map<String, Object> fragmentNode, Section section, String path) {
+        return expand(ParseContext.failFast(path), fragmentNode, section, path);
+    }
+
+    /**
+     * Same expansion as {@link #expand(Map, Section, String)}, reporting issues through {@code ctx}.
+     * Collect mode returns an empty list when this reference cannot expand, so neighbouring
+     * fragment references of the same document still run.
+     */
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> expand(
+            ParseContext ctx,
+            Map<String, Object> fragmentNode,
+            Section section,
+            String path
+    ) {
         Objects.requireNonNull(fragmentNode, "fragmentNode");
         for (String key : fragmentNode.keySet()) {
             if (!"name".equals(key) && !"arguments".equals(key)
                     && !"id".equals(key) && !"visible".equals(key)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
+                ctx.fail(DiagnosticCode.YAML_UNKNOWN_FIELD, path, path + " has unknown field: " + key);
             }
         }
+        String name = null;
         if (!fragmentNode.containsKey("name")) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".name", path + ".name is required");
-        }
-        Object nameRaw = fragmentNode.get("name");
-        if (!(nameRaw instanceof String name) || name.isBlank()) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".name", path + ".name must be a non-blank string");
+            ctx.fail(DiagnosticCode.YAML_REQUIRED, path + ".name", path + ".name is required");
+        } else {
+            Object nameRaw = fragmentNode.get("name");
+            if (!(nameRaw instanceof String text) || text.isBlank()) {
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + ".name", path + ".name must be a non-blank string");
+            } else {
+                name = text;
+            }
         }
 
         String callSiteId = null;
         if (fragmentNode.containsKey("id")) {
             Object idRaw = fragmentNode.get("id");
             if (!(idRaw instanceof String id) || id.isBlank()) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".id", path + ".id must be a non-blank string");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + ".id", path + ".id must be a non-blank string");
+            } else {
+                callSiteId = id;
             }
-            callSiteId = id;
         }
         Boolean callSiteVisible = null;
         if (fragmentNode.containsKey("visible")) {
             Object visibleRaw = fragmentNode.get("visible");
             if (!(visibleRaw instanceof Boolean visible)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + ".visible", path + ".visible must be a boolean");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + ".visible", path + ".visible must be a boolean");
+            } else {
+                callSiteVisible = visible;
             }
-            callSiteVisible = visible;
         }
 
-        ScenarioFragment fragment = registry.find(name).orElseThrow(() ->
-                ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Unknown fragment: " + name));
+        if (name == null) {
+            if (ctx.collecting()) {
+                parseArguments(ctx, fragmentNode.get("arguments"), path + ".arguments");
+            }
+            return List.of();
+        }
+        ScenarioFragment fragment = registry.find(name).orElse(null);
+        if (fragment == null) {
+            ctx.fail(DiagnosticCode.REF_FRAGMENT, path, "Unknown fragment: " + name);
+            if (ctx.collecting()) {
+                parseArguments(ctx, fragmentNode.get("arguments"), path + ".arguments");
+            }
+            return List.of();
+        }
         List<Map<String, Object>> sectionRows = section == Section.BODY
                 ? fragment.bodyRowsRaw()
                 : fragment.actionsRowsRaw();
         if (sectionRows.isEmpty()) {
-            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, path + " references fragment '" + name + "' which has no " + section.name().toLowerCase()
+            ctx.fail(DiagnosticCode.REF_FRAGMENT, path, path + " references fragment '" + name + "' which has no " + section.name().toLowerCase()
                             + " rows");
+            if (ctx.collecting()) {
+                parseArguments(ctx, fragmentNode.get("arguments"), path + ".arguments");
+            }
+            return List.of();
         }
 
-        Map<String, String> arguments = parseArguments(fragmentNode.get("arguments"), path + ".arguments");
+        Map<String, String> arguments = parseArguments(ctx, fragmentNode.get("arguments"), path + ".arguments");
         Set<String> provided = arguments.keySet();
         Set<String> declared = fragment.declaredParams();
         if (!declared.equals(provided)) {
-            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, path + " arguments mismatch for fragment '" + name + "': declared=" + declared
+            ctx.fail(DiagnosticCode.REF_FRAGMENT, path, path + " arguments mismatch for fragment '" + name + "': declared=" + declared
                             + ", provided=" + provided);
+            return List.of();
         }
 
         List<Map<String, Object>> expanded = new ArrayList<>(sectionRows.size());
         for (int i = 0; i < sectionRows.size(); i++) {
             Object substituted = FragmentPlaceholders.substitute(
+                    ctx,
                     deepCopy(sectionRows.get(i)),
                     arguments,
                     path + ".expanded[" + i + "]");
@@ -114,15 +152,21 @@ public final class FragmentResolver {
         }
         if (callSiteId != null || callSiteVisible != null) {
             if (expanded.size() != 1) {
-                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, path + " id/visible require fragment '" + name + "' to expand to exactly one row");
+                ctx.fail(DiagnosticCode.REF_FRAGMENT, path, path + " id/visible require fragment '" + name + "' to expand to exactly one row");
+                return List.copyOf(expanded);
             }
-            expanded.set(0, applyCallSiteRowAttrs(expanded.get(0), callSiteId, callSiteVisible, path));
+            Map<String, Object> attributed = applyCallSiteRowAttrs(ctx, expanded.get(0), callSiteId, callSiteVisible, path);
+            if (attributed == null) {
+                return List.of();
+            }
+            expanded.set(0, attributed);
         }
         return List.copyOf(expanded);
     }
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> applyCallSiteRowAttrs(
+            ParseContext ctx,
             Map<String, Object> expandedRow,
             String callSiteId,
             Boolean callSiteVisible,
@@ -136,17 +180,20 @@ public final class FragmentResolver {
         } else if (rowRaw instanceof Map<?, ?> existing) {
             rowMap = new LinkedHashMap<>((Map<String, Object>) existing);
         } else {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " expanded row.row must be a list or a mapping");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " expanded row.row must be a list or a mapping");
+            return null;
         }
         if (callSiteId != null) {
             if (rowMap.containsKey("id")) {
-                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path + ".id", path + ".id conflicts with fragment row id");
+                ctx.fail(DiagnosticCode.REF_FRAGMENT, path + ".id", path + ".id conflicts with fragment row id");
+                return null;
             }
             rowMap.put("id", callSiteId);
         }
         if (callSiteVisible != null) {
             if (rowMap.containsKey("visible")) {
-                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path + ".visible", path + ".visible conflicts with fragment row visible");
+                ctx.fail(DiagnosticCode.REF_FRAGMENT, path + ".visible", path + ".visible conflicts with fragment row visible");
+                return null;
             }
             rowMap.put("visible", callSiteVisible);
         }
@@ -155,28 +202,32 @@ public final class FragmentResolver {
         return wrapped;
     }
 
-    private Map<String, String> parseArguments(Object raw, String path) {
+    private Map<String, String> parseArguments(ParseContext ctx, Object raw, String path) {
         if (raw == null) {
             return Map.of();
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            return Map.of();
         }
         Map<String, String> arguments = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : mapRaw.entrySet()) {
             String key = String.valueOf(entry.getKey());
             if (key.isBlank()) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " has blank argument name");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " has blank argument name");
+                continue;
             }
             Object value = entry.getValue();
             if (value == null) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + "." + key + " must not be null");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path, path + "." + key + " must not be null");
+                continue;
             }
             if (!(value instanceof String || value instanceof Number || value instanceof Boolean)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + "." + key + " must be a scalar");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path, path + "." + key + " must be a scalar");
+                continue;
             }
             if (arguments.put(key, Objects.toString(value)) != null) {
-                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, path + " has duplicate argument: " + key);
+                ctx.fail(DiagnosticCode.REF_FRAGMENT, path, path + " has duplicate argument: " + key);
             }
         }
         return Map.copyOf(arguments);
