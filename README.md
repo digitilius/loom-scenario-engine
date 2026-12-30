@@ -152,6 +152,7 @@ Token needs `read:packages`. Publish explicitly:
 - [Feedback](docs/feedback.md)
 - [Architecture](docs/architecture.md)
 - [API stability](docs/api-stability.md)
+- [Agents design](docs/design/agents.md)
 - [Runnable Spring Boot CLI quickstart](examples/quickstart/README.md)
 - [Cafe demo (CLI, Telegram, and Max)](examples/cafe/README.md) — in-tree composite host
 - [Changelog](CHANGELOG.md)
