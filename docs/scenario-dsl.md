@@ -18,17 +18,14 @@ limitations under the License.
 
 | | |
 |--|--|
-| Version | 2.1 |
+| Version | 2.2 |
 | Scope | All four published modules; YAML syntax is implemented by `scenario-engine` |
 | Status | Implemented |
 
-This document is the reference for the Scenario YAML the engine accepts, and
-for the runtime behavior of that syntax. It is DSL 2.1, the version in the
-history at the end of this page.
-
-Planned extensions that the engine does not implement yet live in the DSL 2.2
-draft: [spec/scenario-dsl-2.2.md](spec/scenario-dsl-2.2.md). This page
-describes only what the engine does.
+This document is the reference for the Scenario YAML the engine accepts and
+for the runtime behavior of that syntax. The normative specification is
+[spec/scenario-dsl-2.2.md](spec/scenario-dsl-2.2.md); this page describes the
+same DSL in guide form.
 
 Application setup, controllers, adapters, and feedback delivery are covered by the
 [getting started](getting-started.md), [controller](controllers.md),
@@ -152,16 +149,24 @@ select-address:
 | `type` | yes | Must be `scenario` |
 | `id` | yes | Child scenario id |
 | `header.inherit` | no | Inherit ancestor header rows from the caller frame; default `false` |
-| `in` | no | List of context keys copied from the caller into the child's scenario scope (§5.7.1 in DSL 2.2); default `[]` |
+| `in` | no | List of context keys copied from the caller into the child's scenario scope; default `[]` |
 
 With `header.inherit: true`, inherited header rows render before the child's
-own header rows. The nearest declared header image wins. The child local
-context starts as a shallow copy of the parent local context.
+own header rows. The nearest declared header image wins. Nothing from the
+caller is copied into the child except the explicit `in` list (and the shared
+`session` scope).
 
-On child `COMPLETE`, returned data is shallow-merged into the parent local
-context. If the calling step has `next`, execution advances there; otherwise
-the parent calling step is re-entered. `EXIT` returns to and re-enters the
-calling step without merging completion data.
+A call suspends the step: the exit hook does not run and the step scope is
+kept. The child starts with empty `step` and `scenario` scopes; keys listed
+in `in` are read from the caller (`step` → `scenario` → `session`) and
+written into the child's scenario scope under the same names.
+
+On child `COMPLETE` or `EXIT`, the child frame is popped and the calling step
+is *resumed*: `@OnStepEnter` does not run again and a step `call` is not
+re-pushed. Returned `complete(data)` entries are written into the caller by
+the controller write rules in [§8.2](#82-context-scopes-and-writes). Pure
+call steps follow the default return table in the
+[specification §5.7.2](spec/scenario-dsl-2.2.md#572-return).
 
 ## 2. Rows and fragments
 
@@ -194,49 +199,41 @@ The mapping form adds visibility metadata:
 | `visible` | no | `true` |
 | `visibleWhen` | no | — |
 
-`visibleWhen` is a data-presence binding on one context key. Mapping-form
-rows and buttons accept it. The mapping requires `key` and exactly one
-operator.
+`visibleWhen` is a presence test on one context key. The key is the operand;
+mapping-form rows and buttons accept exactly one operator:
 
 ```yaml
 - row:
     visibleWhen:
-      key: user.name
-      filled: true
+      filled: user.name
     items:
       - field:
           source: user.name
 ```
 
-| Operator | `true` | `false` |
-|----------|--------|---------|
-| `filled` | visible when the key is filled | visible when the key is empty |
-| `empty` | visible when the key is empty | visible when the key is filled |
+| Key | Meaning |
+|-----|---------|
+| `filled: <context key>` | Visible while the key is filled |
+| `empty: <context key>` | Visible while the key is empty |
 
-`filled: false` is the same condition as `empty: true`. `empty: false` is
-the same condition as `filled: true`. A value is filled when it is non-null
-and its string form is not blank, so `false` and `0` are filled. A missing
-key, `null`, `""`, and a blank string are empty.
+A key is filled when its resolved value is non-null and its string form is
+not blank, so `false` and `0` are filled. A missing key, `null`, `""`, and a
+blank string are empty. Reads use overlay → `step` → `scenario` → `session`
+for render-time binding (see [§8.2](#82-context-scopes-and-writes)).
 
-A null flag (`filled:` or `empty:` with nothing after the colon) means
-`true`. The loader logs one warning per path and asks for an explicit
-`true`. A number, a string, a mapping, or a list is a load error:
-`<path>.filled must be a boolean` (the same wording for `empty`).
+The legacy shape `{ key, filled: true }` (or `empty`) and a separate `key`
+field are rejected: `<path> has unknown key: key`. `eq`, `neq`, `isTrue`, and
+`isFalse` are rejected with `<path> has unknown key: <operator>`.
+Value-based visibility belongs in a controller
+([Visibility](controllers.md#visibility)): use `VisibilityPatch` or expose a
+presence flag from `@ScenarioLoad` (for example `ui.showAdvanced`) and bind
+`visibleWhen: { filled: ui.showAdvanced }`. `Boolean.FALSE` counts as
+filled, so use a blank overlay value or omit the key to hide.
 
-`eq`, `neq`, `isTrue`, and `isFalse` are rejected at load with
-`<path> has unknown key: <operator>`. Value-based visibility belongs in a
-controller ([Visibility](controllers.md#visibility)): use `VisibilityPatch` or
-expose a presence flag from `@ScenarioLoad` (for example
-`ui.showAdvanced`) and bind `visibleWhen: { key: ui.showAdvanced, filled: true }`.
-`Boolean.FALSE` in context counts as filled, so use a blank overlay value or
-omit the key to hide; do not return `false` for a hide-when-false flag.
-Visibility groups are not part of the DSL.
-
-Effective visibility of an identified row or button is the Boolean
-`__ui.visible.<id>` in the local context when that entry is present,
-otherwise `visibleWhen` when declared, otherwise `visible`. A row or button
-may declare both `visible` and `visibleWhen`; with no override,
-`visibleWhen` decides.
+Effective visibility of an identified row or button is resolved in order:
+`__ui.visible.<id>` in the step scope when present, otherwise `visibleWhen`,
+otherwise `visible`. A row or button MUST NOT declare both `visible` and
+`visibleWhen`; that is a load error.
 
 Row ids must be unique across `body` and `actions` within one step. Header
 ids are validated separately. A controller can override an identified row
@@ -342,9 +339,12 @@ Each `args` entry is a mapping containing exactly one of:
 - literal: "fixed value"
 ```
 
-`ref` reads local context first and then global context. A missing or null
-value becomes an empty string. `literal` accepts a string, number, or boolean
-and does not resolve context.
+`ref` reads overlay → `step` → `scenario` → `session` (render-time order).
+The literal key `error.message` is rejected in `ref`, `field.source`, and
+`markdown.ref` because the engine does not write that key (user errors are
+error toasts; see [§6.3](#63-user-facing-errors)). A missing or null value
+becomes an empty string. `literal` accepts a string, number, or boolean and
+does not resolve context.
 
 Supported `format` values for `ref`:
 
@@ -622,9 +622,8 @@ Only `button` produces output in `actions` rows:
 | `visible` | no | `true` |
 | `visibleWhen` | no | presence binding; see [Rows](#21-rows) |
 
-Legacy `command` fields are rejected; adapters receive typed actions. A
-`text` item in an actions row is accepted for compatibility but ignored;
-new documents must not use inert action-row text.
+Legacy `command` fields are rejected; adapters receive typed actions. A `text`
+item in an actions row is a load error; put copy in the step body instead.
 
 ## 6. Actions
 
@@ -633,10 +632,10 @@ Every action mapping requires `type`:
 | Type | Fields | Runtime effect |
 |------|--------|----------------|
 | `goto` | `step` | Move to another step in the current scenario |
-| `scenario` | `id`, optional `header.inherit`, optional `in`, optional `count` | Push a child scenario |
-| `invoke` | `name`, optional `argument`, optional `count`, `toast`, `sticker` | Call a controller action |
+| `scenario` | `id`, optional `header.inherit`, optional `in` | Push a child scenario |
+| `invoke` | `name`, optional `argument`, `toast`, `sticker` | Call a controller action |
 | `exit` | none | Pop a child; root behavior follows runtime context policy |
-| `cancel` | none | Clear the frames and start the configured root; the global context survives |
+| `cancel` | none | Clear the frames and start the configured root; the session scope survives |
 
 ```yaml
 action:
@@ -650,7 +649,6 @@ action:
   id: address-picker
   header:
     inherit: true
-  count: true
 ```
 
 ```yaml
@@ -668,9 +666,9 @@ preferred. For legacy compatibility only, a missing action named
 `prefix:suffix` may resolve a handler registered as `prefix`; new scenarios
 should use `name: prefix` with `argument: suffix`.
 
-`count: true` is accepted only on `scenario` and `invoke`. A matching
-`Countable` may append ` (n)` to the resolved button label. Missing or failing
-count support leaves the label unchanged.
+Button counters use a step `load` overlay and `textKey` with `args` (see
+[Controllers: button counters](controllers.md#button-counters)), not an action
+field. YAML `count: true` is rejected as an unknown field.
 
 ### 6.1 Navigation order
 
@@ -681,12 +679,12 @@ run exit or enter again.
 `COMPLETE` on a child returns to its parent. `COMPLETE` on the root restarts
 the root. `exit` on the root either finishes or restarts according to
 `ScenarioRuntimeContext.dismissOnRootExit()`. Restarting the root keeps the
-global context; only `dismissOnRootExit: true` ends the session and clears
+session scope; only `dismissOnRootExit: true` ends the session and clears
 it.
 
 Every path that leaves a step runs that step's exit hook exactly once,
 including a root `complete` and a root `exit`. A `FAIL` returned by the exit
-hook cancels the transition and leaves the user on the step, so a `cancel`
+hook vetoes the transition with an error toast, so a `cancel`
 button is not a way around it. Transition depth is bounded: 64 chained
 transitions, 32 skipped input steps, or 32 nested scenario frames raise
 `ScenarioRuntimeException`.
@@ -746,6 +744,25 @@ Feedback is emitted only when the invoke succeeds. Feedback returned by the
 controller takes precedence over YAML feedback. Delivery and persistence
 semantics are described in [Feedback](feedback.md).
 
+### 6.3 User-facing errors
+
+Handler `FAIL`, vetoed exit, loader failure, unknown invoke/commit action,
+and thrown handler exceptions surface as a single **error toast** on the
+current step. The engine does not write `error.message` to context.
+
+| Cause | Toast text |
+|-------|------------|
+| `fail(message)` | `message` literally (not resolved as a key) |
+| Handler exception, loader failure, unknown action | Resolved `scenario.error.generic` (fallback `Something went wrong. Please try again.`) |
+| Input parse failure | Resolved `scenario.input.parse-error` (fallback `Invalid input`) |
+| Input validation failure | Resolved validation key (for example `scenario.input.validation.text.maxLength`) |
+
+Parse and validation toasts use the host `ScenarioMessageResolver`. Generic
+and parse fallbacks are `ScenarioEngine.GENERIC_ERROR_MESSAGE` and
+`ScenarioEngine.PARSE_ERROR_MESSAGE`. Causes are also reported through
+`ScenarioDiagnostics`; exception text stays in diagnostics, not on screen.
+Feedback attached to a `FAIL` result is ignored.
+
 ## 7. Input
 
 ### 7.1 Input mapping
@@ -753,7 +770,7 @@ semantics are described in [Feedback](feedback.md).
 | Field | Required | Meaning |
 |-------|----------|---------|
 | `type` | yes | `text`, `number`, `date`, `time`, `date_time`, `datetime`, `choice`, `boolean`, or `none` |
-| `target` | unless `none` | Flat local-context key; required when `commit` is set |
+| `target` | unless `none` | Flat context key stored in the scenario scope; required when `commit` is set |
 | `source` | for `choice` | Provider id string, inline `enum`, or inline `options` (see [§7.5](#75-choice)) |
 | `commit` | no | Action name resolved like `invoke`; the handler receives the accepted value and must not rely on `target` being written |
 | `prompt` | no | Prompt text while waiting |
@@ -774,8 +791,10 @@ step-level `next`. `boolean` rejects `source` and `validation`.
 | Unfilled `choice` or `boolean` target | `CHOICE` |
 | No awaiting target or target already filled | `COMMAND` |
 
-A value is filled when it is non-null and, for strings, non-blank. Valid
-input is stored in the current frame's local context. Stored Java values are:
+A value is filled when it is non-null and, for strings, non-blank. Reads for
+mode and skip follow `step` → `scenario` → `session`. Valid input without
+`commit` is stored under `target` by the write rule in
+[§8.2](#82-context-scopes-and-writes). Stored Java values are:
 
 | Input | Stored value |
 |-------|--------------|
@@ -805,20 +824,10 @@ an input step whose target is already filled, the engine also follows
 and raises `ScenarioRuntimeException` naming the scenario and step. For
 `details`, the local target is used for this check.
 
-Blank or invalid text leaves state unchanged and re-renders. Parse or
-validation failure sets global `error.message`; a later successful text
-input replaces it with an empty string. Invalid choice and boolean values
-are ignored and re-rendered.
-
-The parse-error text is the only message the engine writes itself. It is the
-resolved value of the message key `scenario.input.parse-error`
-(`ScenarioEngine.PARSE_ERROR_MESSAGE_KEY`), looked up through the host
-`ScenarioMessageResolver`. Without a render context, without a resolver, or
-when the resolver echoes the key back, the engine falls back to the English
-default `ScenarioEngine.PARSE_ERROR_MESSAGE`. A validation failure is
-different: it stores the raw key from `ValidationErrorKeys`, such as
-`scenario.input.validation.text.maxLength`, and the host resolves it while
-rendering.
+Blank or invalid text leaves state unchanged and re-renders with an error
+toast (see [§6.3](#63-user-facing-errors)). Invalid choice and boolean
+values are ignored and re-rendered. A later successful input clears the
+active feedback toast for that dispatch path.
 
 ### 7.3 Prompt and defaults
 
@@ -937,7 +946,9 @@ pagination:
   inactiveLabel: nav.unavailable
 ```
 
-`page` is a global-context key containing a zero-based index.
+`page` is a step-scope key containing a zero-based index (the engine may clamp
+it on render). Overlay keys `<page>.current` and `<page>.total` expose
+one-based pagination to the screen.
 `pageSizeKey` defaults to `list.pageSize`; a missing or invalid size falls
 back to 5. `first`, `prev`, `next`, and `last` are required resolvable
 messages. `inactiveLabel` defaults to `nav.no_page`.
@@ -964,11 +975,7 @@ The shorthand is `details: project-details`. After a valid selection, the
 engine calls the child scenario. Optional `in` copies caller keys into the
 child's scenario scope first; then the selected value is written under `as`
 when set, otherwise under the choice input's `target` (and wins on the same
-key).
-
-`globalTarget` is **deprecated**
-but still loads with a deprecation warning; prefer `as`. A `details` mapping
-must not contain both `as` and `globalTarget` (load error).
+key). The legacy `globalTarget` field is rejected; use `as` only.
 
 ### 7.6 Boolean
 
@@ -979,27 +986,64 @@ ignored.
 
 ## 8. State and rendering contracts
 
-Runtime state consists of a stack of scenario frames and one global context:
+Runtime state is a stack of scenario frames plus the shared `session` scope:
 
 ```text
 ScenarioStack
-├── global context
-└── frames
-    └── current frame
+├── session scope
+└── frames (each frame)
         ├── scenario id
         ├── step id
-        └── local context
+        ├── step scope
+        └── scenario scope
 ```
 
-Context keys are flat strings. `profile.name` is one key, not object
-traversal. Reads prefer current-frame local context over global context.
-`goto` preserves the current local context. A child normally starts with an
-empty local context; `header.inherit: true` seeds it from the parent.
+Per dispatch, a frame may also carry a **load overlay** (a map returned by
+the step's `@ScenarioLoad` provider). The overlay is memoized for that
+dispatch, is not persisted, and is visible only to render-time readers
+(text `ref`, `field.source`, `visibleWhen`, button `args`, choice providers
+during render).
 
-The engine persists the complete stack through `ScenarioStore` under the
-runtime `instanceId`. A push adapter starts or restores state by dispatching
-a render event. The blocking renderer API additionally uses `resumable` to
-decide whether to ask before restoring.
+Context keys are flat strings. `profile.name` is one key, not object
+traversal.
+
+### 8.1 Reads
+
+| Reader | Order |
+|--------|-------|
+| Render-time (`ref`, `field.source`, `visibleWhen`, `hideWhenEmpty`, button `args`, choice provider during render) | overlay → `step` → `scenario` → `session` |
+| Handlers, loaders, interaction mode, filled-input skip, prefill, `in` mapping | `step` → `scenario` → `session` |
+
+The first scope that *contains* a key wins, even when the value is blank; a
+blank value in a nearer scope hides a filled value farther out.
+
+### 8.2 Context scopes and writes
+
+| Scope | Lifetime | Typical use |
+|-------|----------|-------------|
+| `step` | From enter until leave; survives call/return | Tabs, filters, pagination page, `__ui.visible.*` |
+| `scenario` | One stack frame | Input targets, `in` copies, `details.as` |
+| `session` | Until the session ends | User, tenant, settings |
+
+Controllers write through `ControllerResult` (`set`, `setStep`, `setScenario`,
+`setSession`, `unset`). Which scope receives a `set` depends on where the key
+already lives, then on an optional `ContextKey` declaration, else `scenario`.
+
+Writes of a navigating result apply by result kind (spec
+[§14.4](spec/scenario-dsl-2.2.md#144-writes)):
+
+| Result | `step` / `scenario` writes on current frame |
+|--------|---------------------------------------------|
+| `stay`, `gotoStep`, `call`, accepted input | Allowed to the target step or frame |
+| `complete`, `exit` | **Runtime error** — use `complete(data)` for return values and `setSession` for session keys |
+
+The error text is
+`Patch on a frame that is being removed at scenario <id> step <step>; use complete(data) or setSession`.
+
+The engine persists frames and the session scope through `ScenarioStore` under
+the runtime `instanceId`. Overlays are never stored. A push adapter starts or
+restores state by dispatching a render event. The blocking renderer API uses
+`resumable` to decide whether to ask before restoring.
 
 Engine output is channel-neutral:
 
@@ -1022,6 +1066,35 @@ The public integration boundary is `InputEvent` into `ScenarioEngine` and
 [Adapter kit](adapter-kit.md).
 
 ## 9. Parse and runtime constraints
+
+### 9.1 Collect-all validation (`ScenarioDocuments`)
+
+The public facade `online.digitilius.loom.engine.parse.ScenarioDocuments`
+validates YAML without starting Spring:
+
+```java
+ValidationReport report = ScenarioDocuments.validateYaml(yaml);
+String json = report.toJson();
+```
+
+`validate(Path, Path)` and `validate(List<Path>, Path)` read files and run
+the same L0–L2 checks as the loader (syntax, shape, local references, and
+`call` / `scenario` / `details` targets inside the given file set). Bootstrap
+bindings (`BIND_*` codes for controllers, loaders, commits, and choice
+sources) are **not** part of this facade; startup and hot deploy still run
+them fail-fast with the same `DiagnosticCode` values.
+
+Each `ValidationIssue` carries a stable `code`, RFC 6901 `pointer`, English
+`message`, and `hint`. Issues sort by `source`, then `pointer`, then `code`.
+Warnings do not make `ok` false. The JSON shape and code catalog are defined
+in [spec/scenario-dsl-2.2.md](spec/scenario-dsl-2.2.md) and
+[design/agents.md](design/agents.md).
+
+`ScenarioYamlLoader.load` remains fail-fast for hosts that need a
+`ScenarioDefinition`; the exception exposes the same codes via accessors on
+`ScenarioParseException`.
+
+### 9.2 Load and runtime rules
 
 - Required fields and validated nested keys fail fast during YAML loading.
   Every load failure is a `ScenarioParseException` naming the document and the
@@ -1053,14 +1126,13 @@ The public integration boundary is `InputEvent` into `ScenarioEngine` and
   check.
 - Referenced choice sources must exist during bootstrap, and again when a
   definition is hot-deployed.
-- Unknown invoke actions fail and set `error.message` to the resolved
-  `scenario.action.unknown` text.
+- Unknown invoke or commit actions at runtime show the generic error toast and
+  report `UNKNOWN_ACTION` to diagnostics.
 - A persisted step id that the current definition no longer contains raises
   `ScenarioRuntimeException`; the host clears or migrates such sessions.
-- A choice `source` without a registered provider, a provider returning
-  duplicate or `null` option values, and a `Countable` that throws raise
-  `ScenarioRuntimeException` naming the scenario and step instead of rendering
-  a degraded screen.
+- A choice `source` without a registered provider, or a provider returning
+  duplicate or `null` option values, raises `ScenarioRuntimeException` naming
+  the scenario and step instead of rendering a degraded screen.
 - A scenario has one sequential stack path; there are no loops, parallel
   branches, conditions, expressions, database queries, API calls, or
   arbitrary scripts in YAML.
@@ -1076,12 +1148,12 @@ The public integration boundary is `InputEvent` into `ScenarioEngine` and
 
 ## 10. Stable contracts
 
-The compatibility surface of DSL version 2.0 is:
+The compatibility surface of DSL version 2.2 is:
 
 1. The YAML shapes and defaults in this document.
 2. Typed action mapping for `goto`, `scenario`, `invoke`, `exit`, and
    `cancel`.
-3. Flat context keys with local-before-global resolution.
+3. Flat context keys with scope and read order in [§8.1](#81-reads).
 4. Load-time fragment expansion.
 5. Scenario-scoped controller actions with generic-controller fallback.
 6. The `InputEvent` to `EngineResult` adapter boundary.
@@ -1107,8 +1179,8 @@ version increment and migration notes in [CHANGELOG](../CHANGELOG.md).
 
 | Version | Change |
 |---------|--------|
-| 2.2 | Step `load` is a render-time overlay (memoized per dispatch): see [spec §4.3](spec/scenario-dsl-2.2.md#43-load). Only scalar `load: <name>`; mapping `{name, scope}` is rejected. Legacy step `nextBy`, step `clear`, and `action.type: set` are rejected at load. |
-| 2.1 | `visibleWhen` presence operators `filled` / `empty` on `{ key, <operator>: <boolean> }`: a boolean `false` selects the opposite presence test, and a null flag means `true` with a load-time warning. `eq` / `neq` / `isTrue` / `isFalse` are rejected at load; value comparisons belong in controllers (`VisibilityPatch` or `@ScenarioLoad` presence flags). Visibility groups are not part of the DSL. Added step `load` / `@ScenarioLoad`, choice `source.enum` / `source.options`, and buffered `input.commit` with a typed handler parameter; pre-2.1 documents used `action.type: set`, step `clear`, and `nextBy`, which DSL 2.2 rejects. |
+| 2.2 | Operand `visibleWhen` (`{ filled: key }` / `{ empty: key }`); render-time `load` overlay; `step` / `scenario` / `session` scopes; user errors as toasts (`error.message` not written); `count` / `Countable` removed; `details.as` only; `complete`/`exit` forbid `step`/`scenario` writes (§14.4); stable diagnostic codes and `ScenarioDocuments` collect-all validation. See [spec §18.2](spec/scenario-dsl-2.2.md#182-history). |
+| 2.1 | Superseded: `{ key, filled\|empty: boolean }` `visibleWhen`, local/global context, `error.message` channel, and YAML `count` on actions. Forms in [spec §17](spec/scenario-dsl-2.2.md#17-rejected-constructs) are rejected. |
 | 2.0 | Narrowed accepted YAML: unknown keys, repeated keys, non-string identifiers, quoted or fractional numeric fields, and unquoted date boundaries are rejected; `goto` targets are validated while loading; loader size, alias, and nesting limits are pinned; a link URL balances its parentheses |
 | 1.7 | Added Telegram-like inline markup in body `text` / `message` / `quote`, plus the `quote` and `pre` body items |
 

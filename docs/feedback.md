@@ -54,11 +54,12 @@ Controller feedback overrides YAML independently by kind: a controller
 toast replaces the YAML toast, while an omitted controller sticker still
 allows the YAML sticker.
 
-`FAIL` emits no toast or sticker. Feedback returned from enter and exit
-hooks is not emitted; attach it to an action result. An exit hook that
-returns `fail()` keeps the user on the step and writes global
-`error.message`, so render that key in the step body when a rejected
-transition needs to say why.
+`FAIL` emits no toast or sticker from attached feedback; the failure itself
+shows one error toast (see [Scenario DSL: user-facing errors](scenario-dsl.md#63-user-facing-errors)).
+Feedback returned from enter and exit hooks is not emitted; attach success
+feedback to an action result. An exit hook that returns `fail()` vetoes the
+transition and shows the `fail` message as an error toast; the engine does
+not write `error.message` to context.
 
 If the action navigates, feedback belongs to the first rendered destination
 frame.

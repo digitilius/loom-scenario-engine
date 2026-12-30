@@ -308,19 +308,19 @@ ScenarioAdapterContext adapterContext = new SimpleAdapterContext(
 The same render context should be passed to `ScreenView.compose(...)` so
 choice labels and pagination controls resolve consistently.
 
-The engine writes its own UI strings through the same resolver:
+The engine resolves error-toast copy through the same resolver:
 
 - `scenario.input.parse-error` (`ScenarioEngine.PARSE_ERROR_MESSAGE_KEY`) after
   input parsing fails
-- `scenario.handler.failed` (`ScenarioEngine.HANDLER_FAILED_MESSAGE_KEY`) after
-  a handler throws
-- `scenario.action.unknown` (`ScenarioEngine.UNKNOWN_ACTION_MESSAGE_KEY`) when
-  an invoke has no handler
+- `scenario.error.generic` (`ScenarioEngine.GENERIC_ERROR_MESSAGE_KEY`) after
+  a handler throws, a loader fails, or an invoke/commit action is unknown
+- validation keys under `scenario.input.validation.*` after rule failures
 
 Add those keys to the host bundles. Without a render context, without a
 resolver, or when the resolver echoes the key back, the engine falls back to
-the English defaults (`PARSE_ERROR_MESSAGE`, `HANDLER_FAILED_MESSAGE`,
-`UNKNOWN_ACTION_MESSAGE`). Exception text is not written to `error.message`.
+the English defaults (`PARSE_ERROR_MESSAGE`, `GENERIC_ERROR_MESSAGE`). User
+failures are toasts; exception text is not written to context and not shown
+on screen.
 
 ## Diagnostics
 
