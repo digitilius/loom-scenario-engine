@@ -19,19 +19,15 @@ package online.digitilius.loom.engine.model.action;
 import java.util.List;
 import java.util.Objects;
 
-public record CallScenarioAction(String id, boolean headerInherit, boolean count, List<String> in)
+public record CallScenarioAction(String id, boolean headerInherit, List<String> in)
         implements ScenarioAction {
 
     public CallScenarioAction(String id) {
-        this(id, false, false);
+        this(id, false);
     }
 
     public CallScenarioAction(String id, boolean headerInherit) {
-        this(id, headerInherit, false);
-    }
-
-    public CallScenarioAction(String id, boolean headerInherit, boolean count) {
-        this(id, headerInherit, count, List.of());
+        this(id, headerInherit, List.of());
     }
 
     public CallScenarioAction {

@@ -21,7 +21,6 @@ import online.digitilius.loom.engine.adapter.EngineProvider;
 import online.digitilius.loom.engine.adapter.LruEngineProvider;
 import online.digitilius.loom.engine.adapter.SimpleAdapterContext;
 import online.digitilius.loom.engine.choice.ChoiceOptionsResolver;
-import online.digitilius.loom.engine.choice.Countable;
 import online.digitilius.loom.engine.engine.ScenarioDiagnostics;
 import online.digitilius.loom.engine.engine.ScenarioEngine;
 import online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithmFactory;
@@ -31,7 +30,6 @@ import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.store.ScenarioStore;
 import online.digitilius.loom.engine.validation.InputValidatorRegistry;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -51,10 +49,9 @@ public final class ScenarioEngineFactory implements EngineProvider<ScenarioEngin
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ControlBinding binding
     ) {
-        this(scenarios, store, transitions, choices, parsers, validators, countables, binding,
+        this(scenarios, store, transitions, choices, parsers, validators, binding,
                 ScenarioDiagnostics.noop(), new ScenarioLoadRegistry(), DEFAULT_MAX_ENGINES);
     }
 
@@ -65,11 +62,10 @@ public final class ScenarioEngineFactory implements EngineProvider<ScenarioEngin
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ControlBinding binding,
             ScenarioDiagnostics diagnostics
     ) {
-        this(scenarios, store, transitions, choices, parsers, validators, countables, binding,
+        this(scenarios, store, transitions, choices, parsers, validators, binding,
                 diagnostics, new ScenarioLoadRegistry(), DEFAULT_MAX_ENGINES);
     }
 
@@ -80,12 +76,11 @@ public final class ScenarioEngineFactory implements EngineProvider<ScenarioEngin
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ControlBinding binding,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry
     ) {
-        this(scenarios, store, transitions, choices, parsers, validators, countables, binding,
+        this(scenarios, store, transitions, choices, parsers, validators, binding,
                 diagnostics, loadRegistry, DEFAULT_MAX_ENGINES);
     }
 
@@ -96,13 +91,12 @@ public final class ScenarioEngineFactory implements EngineProvider<ScenarioEngin
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ControlBinding binding,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry,
             int maxEngines
     ) {
-        this(scenarios, store, transitions, choices, parsers, validators, countables, binding,
+        this(scenarios, store, transitions, choices, parsers, validators, binding,
                 diagnostics, loadRegistry, maxEngines, null);
     }
 
@@ -113,7 +107,6 @@ public final class ScenarioEngineFactory implements EngineProvider<ScenarioEngin
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ControlBinding binding,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry,
@@ -126,7 +119,6 @@ public final class ScenarioEngineFactory implements EngineProvider<ScenarioEngin
         Objects.requireNonNull(choices, "choices");
         Objects.requireNonNull(parsers, "parsers");
         Objects.requireNonNull(validators, "validators");
-        List<Countable> safeCountables = List.copyOf(countables);
         Objects.requireNonNull(binding, "binding");
         ScenarioDiagnostics safeDiagnostics = diagnostics == null ? ScenarioDiagnostics.noop() : diagnostics;
         ScenarioLoadRegistry safeLoadRegistry = loadRegistry == null ? new ScenarioLoadRegistry() : loadRegistry;
@@ -140,7 +132,6 @@ public final class ScenarioEngineFactory implements EngineProvider<ScenarioEngin
                         choices,
                         parsers,
                         validators,
-                        safeCountables,
                         safeDiagnostics,
                         safeLoadRegistry),
                 binding,

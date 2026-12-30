@@ -20,7 +20,6 @@ import online.digitilius.loom.engine.adapter.ControlBinding;
 import online.digitilius.loom.engine.adapter.InMemoryControlBinding;
 import online.digitilius.loom.max.starter.MaxProperties;
 import online.digitilius.loom.engine.choice.ChoiceOptionsResolver;
-import online.digitilius.loom.engine.choice.Countable;
 import online.digitilius.loom.engine.engine.ScenarioDiagnostics;
 import online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithmFactory;
 import online.digitilius.loom.engine.load.ScenarioLoadRegistry;
@@ -34,7 +33,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.List;
 import java.util.function.Consumer;
 
 @Configuration(proxyBeanMethods = false)
@@ -58,7 +56,6 @@ public class ScenarioRuntimeConfiguration {
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ControlBinding binding,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry,
@@ -77,7 +74,6 @@ public class ScenarioRuntimeConfiguration {
                 choices,
                 parsers,
                 validators,
-                countables,
                 binding,
                 diagnostics,
                 loadRegistry,

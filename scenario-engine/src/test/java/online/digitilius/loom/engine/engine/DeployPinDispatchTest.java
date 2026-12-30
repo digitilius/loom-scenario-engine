@@ -98,7 +98,6 @@ class DeployPinDispatchTest {
                 },
                 new DefaultChoiceOptionsResolver(providers),
                 InputParserRegistry.createDefault(clock),
-                InputValidatorRegistry.createDefault(clock),
-                List.of());
+                InputValidatorRegistry.createDefault(clock));
     }
 }

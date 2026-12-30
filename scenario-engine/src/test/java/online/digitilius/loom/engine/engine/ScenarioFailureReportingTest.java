@@ -241,7 +241,6 @@ class ScenarioFailureReportingTest {
                 new DefaultChoiceOptionsResolver(providers),
                 InputParserRegistry.createDefault(clock),
                 InputValidatorRegistry.createDefault(clock),
-                List.of(),
                 diagnostics);
     }
 

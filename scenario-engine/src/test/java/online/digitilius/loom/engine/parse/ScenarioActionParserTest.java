@@ -70,7 +70,7 @@ class ScenarioActionParserTest {
 
     @Test
     void parsesScenarioCall() {
-        assertEquals(new CallScenarioAction("wizard", false, false), parse("""
+        assertEquals(new CallScenarioAction("wizard", false), parse("""
                 type: scenario
                 id: wizard
                 """));
@@ -78,7 +78,7 @@ class ScenarioActionParserTest {
 
     @Test
     void parsesScenarioCallWithInheritedHeader() {
-        assertEquals(new CallScenarioAction("wizard", true, false), parse("""
+        assertEquals(new CallScenarioAction("wizard", true), parse("""
                 type: scenario
                 id: wizard
                 header:
@@ -97,7 +97,7 @@ class ScenarioActionParserTest {
 
     @Test
     void parsesScenarioCallWithInKeys() {
-        assertEquals(new CallScenarioAction("wizard", false, false, List.of("task.id", "task.title")), parse("""
+        assertEquals(new CallScenarioAction("wizard", false, List.of("task.id", "task.title")), parse("""
                 type: scenario
                 id: wizard
                 in:
@@ -118,7 +118,7 @@ class ScenarioActionParserTest {
 
     @Test
     void parsesScenarioCallWithHeaderInheritDisabled() {
-        assertEquals(new CallScenarioAction("wizard", false, false), parse("""
+        assertEquals(new CallScenarioAction("wizard", false), parse("""
                 type: scenario
                 id: wizard
                 header:
@@ -163,7 +163,6 @@ class ScenarioActionParserTest {
 
         assertEquals("save-task", action.name());
         assertEquals("draft", action.argument());
-        assertFalse(action.count());
         assertNull(action.toast());
         assertNull(action.sticker());
     }

@@ -17,7 +17,6 @@
 package online.digitilius.loom.quickstart;
 
 import online.digitilius.loom.engine.choice.ChoiceOptionsResolver;
-import online.digitilius.loom.engine.choice.Countable;
 import online.digitilius.loom.engine.engine.ScenarioDiagnostics;
 import online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithmFactory;
 import online.digitilius.loom.engine.load.ScenarioLoadRegistry;
@@ -28,8 +27,6 @@ import online.digitilius.loom.engine.store.ScenarioStore;
 import online.digitilius.loom.engine.validation.InputValidatorRegistry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import java.util.List;
 
 @Configuration(proxyBeanMethods = false)
 public class ScenarioRuntimeConfiguration {
@@ -47,7 +44,6 @@ public class ScenarioRuntimeConfiguration {
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry
     ) {
@@ -58,7 +54,6 @@ public class ScenarioRuntimeConfiguration {
                 choices,
                 parsers,
                 validators,
-                countables,
                 diagnostics,
                 loadRegistry
         );

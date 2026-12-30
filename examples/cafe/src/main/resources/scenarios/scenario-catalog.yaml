@@ -7,6 +7,7 @@ header:
 
 steps:
   pick-category:
+    load: cartButton
     body:
       - row:
           - text: "Что смотрим?"
@@ -26,7 +27,9 @@ steps:
                 header:
                   inherit: true
           - button:
-              text: "Корзина"
+              textKey: "Корзина ({0})"
+              args:
+                - ref: cart.count
               action:
                 type: scenario
                 id: cart

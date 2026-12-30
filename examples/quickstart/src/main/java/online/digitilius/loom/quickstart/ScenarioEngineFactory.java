@@ -19,7 +19,6 @@ package online.digitilius.loom.quickstart;
 import online.digitilius.loom.engine.adapter.LruEngineProvider;
 import online.digitilius.loom.engine.adapter.SimpleAdapterContext;
 import online.digitilius.loom.engine.choice.ChoiceOptionsResolver;
-import online.digitilius.loom.engine.choice.Countable;
 import online.digitilius.loom.engine.engine.ScenarioDiagnostics;
 import online.digitilius.loom.engine.engine.ScenarioEngine;
 import online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithmFactory;
@@ -29,7 +28,6 @@ import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.store.ScenarioStore;
 import online.digitilius.loom.engine.validation.InputValidatorRegistry;
 
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -61,10 +59,9 @@ public final class ScenarioEngineFactory {
             ScenarioTransitionAlgorithmFactory transitions,
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
-            InputValidatorRegistry validators,
-            List<Countable> countables
+            InputValidatorRegistry validators
     ) {
-        this(scenarios, store, transitions, choices, parsers, validators, countables,
+        this(scenarios, store, transitions, choices, parsers, validators,
                 ScenarioDiagnostics.noop(), new ScenarioLoadRegistry(), DEFAULT_MAX_ENGINES);
     }
 
@@ -75,10 +72,9 @@ public final class ScenarioEngineFactory {
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics
     ) {
-        this(scenarios, store, transitions, choices, parsers, validators, countables,
+        this(scenarios, store, transitions, choices, parsers, validators,
                 diagnostics, new ScenarioLoadRegistry(), DEFAULT_MAX_ENGINES);
     }
 
@@ -89,11 +85,10 @@ public final class ScenarioEngineFactory {
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry
     ) {
-        this(scenarios, store, transitions, choices, parsers, validators, countables,
+        this(scenarios, store, transitions, choices, parsers, validators,
                 diagnostics, loadRegistry, DEFAULT_MAX_ENGINES);
     }
 
@@ -104,7 +99,6 @@ public final class ScenarioEngineFactory {
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry,
             int maxEngines
@@ -115,7 +109,6 @@ public final class ScenarioEngineFactory {
         Objects.requireNonNull(choices, "choices");
         Objects.requireNonNull(parsers, "parsers");
         Objects.requireNonNull(validators, "validators");
-        List<Countable> safeCountables = List.copyOf(countables);
         ScenarioDiagnostics safeDiagnostics = diagnostics == null ? ScenarioDiagnostics.noop() : diagnostics;
         ScenarioLoadRegistry safeLoadRegistry = loadRegistry == null ? new ScenarioLoadRegistry() : loadRegistry;
         this.engines = new LruEngineProvider<>(
@@ -128,7 +121,6 @@ public final class ScenarioEngineFactory {
                         choices,
                         parsers,
                         validators,
-                        safeCountables,
                         safeDiagnostics,
                         safeLoadRegistry));
     }

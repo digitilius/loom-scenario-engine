@@ -213,7 +213,7 @@ class TransitionLifecycleTest {
         ScenarioRegistry registry = Stage2Support.load(tempDir, Map.of(
                 "scenario-parent.yaml", PARENT,
                 "scenario-child.yaml", CHILD));
-        InvokeAction action = new InvokeAction("leave", null, false, Toast.info("from-yaml"), null);
+        InvokeAction action = new InvokeAction("leave", null, Toast.info("from-yaml"), null);
 
         LeaveAndReturn leaveAndReturn = new LeaveAndReturn();
         ScenarioStack withReturn = childOnParent();
@@ -235,7 +235,7 @@ class TransitionLifecycleTest {
         ScenarioRegistry registry = Stage2Support.load(tempDir, Map.of("scenario-demo.yaml", DEMO));
         ScenarioStack stack = new ScenarioStack();
         stack.push(new ScenarioInstance("demo", "a", Map.of(), null));
-        InvokeAction action = new InvokeAction("leave", null, false, Toast.info("from-yaml"), null);
+        InvokeAction action = new InvokeAction("leave", null, Toast.info("from-yaml"), null);
 
         FrameFeedback feedback = Stage2Support.algorithm(registry, new LeaveFails(), "demo")
                 .transitionReturningFeedback(stack, action, null);

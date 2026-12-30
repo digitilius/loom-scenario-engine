@@ -119,7 +119,6 @@ ScenarioTransitionAlgorithmFactory
 ChoiceOptionsResolver
 InputParserRegistry
 InputValidatorRegistry
-Countable beans
 ScenarioDiagnostics           ← starter composite, or NOOP
 ScenarioStore                 ← application bean
 ScenarioAdapterContext        ← per instance
@@ -266,7 +265,6 @@ The bundled stores and their exact guarantees are documented in
 | `ScenarioDefinitionContributor` | Register generated or external definitions during bootstrap |
 | generic `@ScenarioController` | Fallback behavior for runtime-provided scenarios |
 | `ChoiceProvider` | Resolve dynamic choice options |
-| `Countable` | Compute opt-in action badges |
 | `ScenarioStore` | Persist stack state |
 | `ScenarioAdapterContext` | Supply localization and runtime identity |
 | `ControlBinding` | Map typed controls to host payloads |
