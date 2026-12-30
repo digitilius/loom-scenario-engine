@@ -1,0 +1,11 @@
+id: flags-bare
+start: ask
+steps:
+  ask:
+    body:
+      - row:
+          - field:
+              source: user.agree
+              boolean:
+                true: field.yes
+                false: field.no

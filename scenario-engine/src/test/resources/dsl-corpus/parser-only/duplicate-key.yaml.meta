@@ -1,0 +1,2 @@
+schema=exempt
+reason=Duplicate mapping keys are rejected by SnakeYAML (allowDuplicateKeys=false) before JSON Schema sees the document (schema-notes §1 step 4, §3).

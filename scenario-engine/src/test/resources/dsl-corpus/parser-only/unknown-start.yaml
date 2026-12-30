@@ -1,0 +1,5 @@
+id: badstart
+start: missing
+steps:
+  main:
+    body: []

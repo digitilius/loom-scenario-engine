@@ -1,0 +1,2 @@
+schema=exempt
+reason=goto step reference is validated at load time (schema-notes §3).

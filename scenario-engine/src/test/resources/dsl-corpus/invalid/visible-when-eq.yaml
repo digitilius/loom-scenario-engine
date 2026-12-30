@@ -1,0 +1,10 @@
+id: eq-op
+start: main
+steps:
+  main:
+    body:
+      - row:
+          visibleWhen:
+            eq: user.name
+          items:
+            - text: "x"

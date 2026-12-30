@@ -1,0 +1,15 @@
+id: ttl
+start: main
+steps:
+  main:
+    body: []
+    actions:
+      - row:
+          - button:
+              text: Save
+              action:
+                type: invoke
+                name: save
+                toast:
+                  messageKey: saved
+                  ttl: " 3s"

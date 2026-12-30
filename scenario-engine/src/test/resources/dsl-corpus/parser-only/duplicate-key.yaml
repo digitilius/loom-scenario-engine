@@ -1,0 +1,6 @@
+id: dup
+start: main
+steps:
+  main:
+    body: []
+    body: []

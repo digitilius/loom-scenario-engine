@@ -1,0 +1,13 @@
+id: pollscreen
+start: screen
+steps:
+  screen:
+    body:
+      - row:
+          - poll:
+              question:
+                textKey: poll.question
+              options:
+                - text: Yes
+      - row:
+          - toast: true

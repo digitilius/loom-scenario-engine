@@ -1,0 +1,6 @@
+id: nextby
+start: main
+steps:
+  main:
+    nextBy: branch
+    body: []

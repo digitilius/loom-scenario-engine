@@ -1,0 +1,14 @@
+id: duprow
+start: main
+steps:
+  main:
+    body:
+      - row:
+          id: row-a
+          items:
+            - text: one
+      - row:
+          id: row-a
+          items:
+            - text: two
+    actions: []

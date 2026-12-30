@@ -1,0 +1,8 @@
+id: forbidden
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - field:
+              source: error.message

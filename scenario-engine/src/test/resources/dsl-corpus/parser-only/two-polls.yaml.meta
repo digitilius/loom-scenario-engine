@@ -1,0 +1,2 @@
+schema=exempt
+reason=At most one poll or quiz per step body is enforced at load time (schema-notes §3).

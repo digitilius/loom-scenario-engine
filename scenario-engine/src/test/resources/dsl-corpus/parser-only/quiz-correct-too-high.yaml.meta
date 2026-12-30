@@ -1,0 +1,2 @@
+schema=exempt
+reason=quiz.correct must not exceed the number of options; parser checks at load (schema-notes §3).

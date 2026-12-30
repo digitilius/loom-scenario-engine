@@ -1,0 +1,13 @@
+id: form
+start: entry
+steps:
+  entry:
+    body: []
+    input:
+      type: text
+      target: form.note
+      prompt:
+        text: Note
+      validation:
+        minLength: 1
+        maxLength: 100

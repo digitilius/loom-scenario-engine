@@ -1,0 +1,10 @@
+id: assets
+start: main
+steps:
+  main:
+    load: headerBadge
+    image:
+      classpath: images/icon.png
+    body:
+      - row:
+          - text: "loaded"

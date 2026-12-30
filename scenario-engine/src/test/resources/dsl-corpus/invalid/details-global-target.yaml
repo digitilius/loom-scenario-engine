@@ -1,0 +1,15 @@
+id: details
+start: list
+steps:
+  list:
+    body: []
+    input:
+      type: choice
+      target: item.id
+      source:
+        options:
+          - value: a
+            text: A
+      details:
+        scenario: item-detail
+        globalTarget: item.id

@@ -1,0 +1,13 @@
+id: quizscreen
+start: screen
+steps:
+  screen:
+    body:
+      - row:
+          - quiz:
+              question:
+                textKey: quiz.question
+              correct: 1
+              options:
+                - text: A
+                - text: B

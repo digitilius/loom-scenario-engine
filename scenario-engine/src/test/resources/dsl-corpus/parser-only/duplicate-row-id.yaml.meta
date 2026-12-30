@@ -1,0 +1,2 @@
+schema=exempt
+reason=row id uniqueness across body and actions is enforced at load time (schema-notes §3).

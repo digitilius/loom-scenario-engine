@@ -1,0 +1,2 @@
+schema=exempt
+reason=At most one toast placeholder per frame is enforced at load time (schema-notes §3).

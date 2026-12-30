@@ -1,0 +1,7 @@
+id: minimal
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - text: "hello"

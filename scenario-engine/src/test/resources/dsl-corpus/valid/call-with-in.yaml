@@ -1,0 +1,10 @@
+id: caller
+start: hub
+steps:
+  hub:
+    body: []
+    call:
+      type: scenario
+      id: child
+      in:
+        - parent.key
