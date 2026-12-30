@@ -130,10 +130,10 @@ by its user class.
 | `stay()` | Keep the current step |
 | `gotoStep(step)` | Exit current step, move, enter target |
 | `context.call(scenario)` | Returns `CallBuilder`. `toResult()` exits the current step and pushes the child. `with(...)` seeds the child scenario scope |
-| `complete(data)` | Complete child and shallow-merge data into parent local state |
+| `complete(data)` | Complete child; returned map is written into the caller per §14.4 |
 | `exit()` | Pop child; root behavior follows adapter runtime policy |
-| `fail(message)` | Write the message to global `error.message` and keep the user where they are |
-| `ControllerResult.fail(message, cause)` | Same UI text; the throwable is delivered to `ScenarioDiagnostics`, not stored |
+| `fail(message)` | Show `message` as an error toast and keep the user on the step |
+| `ControllerResult.fail(message, cause)` | Same toast text; the throwable is delivered to `ScenarioDiagnostics`, not shown |
 
 Writes compose fluently:
 
@@ -149,13 +149,12 @@ Scoped writes on `FAIL` are ignored. For `CALL`, seed the child scenario scope w
 
 For other successful kinds, scoped writes apply through the transition algorithm.
 
-An exception thrown by a handler becomes a `FAIL`. The user-visible
-`error.message` is the resolved text of `scenario.handler.failed`
-(`ScenarioEngine.HANDLER_FAILED_MESSAGE_KEY`), not the exception text. The
-detail (`Handler Type#method failed: …`) and the throwable stay on
-`ControllerResult.failCause()` and are delivered to `ScenarioDiagnostics`.
-An unknown invoke writes `scenario.action.unknown` to the UI and reports
-`UNKNOWN_ACTION` to diagnostics. Two cases are deliberately not failures: an
+An exception thrown by a handler becomes a `FAIL` with the generic error
+toast (`scenario.error.generic`, fallback `Something went wrong. Please try
+again.`). Exception text is not shown. The detail (`Handler Type#method
+failed: …`) and the throwable stay on `ControllerResult.failCause()` and are
+delivered to `ScenarioDiagnostics`. An unknown invoke shows the same generic
+toast and reports `UNKNOWN_ACTION` to diagnostics. Two cases are deliberately not failures: an
 `Error` is rethrown untouched, because `OutOfMemoryError` is not a scenario
 outcome, and a handler method the engine cannot invoke raises
 `ScenarioRuntimeException`, because that is a wiring defect rather than a
@@ -167,9 +166,9 @@ Navigation order is exit hook, transition, then enter hook.
 
 | Handler | Patches | Navigation result | `FAIL` | Feedback |
 |---------|---------|-------------------|--------|----------|
-| `@OnStepEnter` | Applied | Applied; may leave before rendering | Sets `error.message`; marks this visit entered; a failing child returns to its parent | Not emitted |
-| `@OnStepExit` | Applied unless `FAIL` | Ignored; the surrounding transition continues | Vetoes the transition: the user stays on the step and `error.message` is set | Not emitted |
-| `@Action` | Applied | Applied | Sets `error.message` and stays | Emitted on successful result frame |
+| `@OnStepEnter` | Applied | Applied; may leave before rendering | Error toast; marks this visit entered; a failing child returns to its parent | Not emitted |
+| `@OnStepExit` | Applied unless `FAIL` | Ignored; the surrounding transition continues | Vetoes the transition with an error toast | Not emitted |
+| `@Action` | Applied | Applied | Error toast and stay | Emitted on successful result frame |
 
 `fail()` from an exit hook is the one way to refuse to leave a step. The veto
 covers every path that runs the hook — `goto`, a scenario `call`, `complete`,
@@ -304,14 +303,14 @@ ControllerResult configureVisibility(ControllerContext context) {
 }
 ```
 
-Visibility overrides belong in local context and therefore follow the
-current scenario frame. Precedence is `__ui.visible.<id>` over `visibleWhen`
-over the static `visible` default.
+Visibility overrides belong in the step scope. Precedence is
+`__ui.visible.<id>` over `visibleWhen` over the static `visible` default.
 
-YAML `visibleWhen` supports only presence (`filled` / `empty`) on
-`{ key, filled|empty: <boolean> }`. Loaders reject `eq`, `neq`, `isTrue`,
-and `isFalse`. For value-based conditions, patch visibility or expose a
-presence flag from `@ScenarioLoad`:
+YAML `visibleWhen` uses operand form only: `{ filled: <key> }` or
+`{ empty: <key> }`. Declaring both `visible` and `visibleWhen` on one row or
+button is a load error. Loaders reject `eq`, `neq`, `isTrue`, `isFalse`, and
+a separate `key` field. For value-based conditions, patch visibility or
+expose a presence flag from `@ScenarioLoad`:
 
 ```java
 @ScenarioLoad("taskHeader")
@@ -323,12 +322,15 @@ Map<String, Object> loadHeader(LoaderContext ctx) {
 
 ```yaml
 visibleWhen:
-  key: ui.hasTaskNumber
-  filled: true
+  filled: ui.hasTaskNumber
 ```
 
 `Boolean.FALSE` counts as filled in the engine. Use a blank string or omit
 the overlay key to mean hidden; do not return `false` for a hide flag.
+
+Scoped writes on `complete()` or `exit()` that target `step` or `scenario`
+raise `ScenarioRuntimeException` (spec §14.4). Return data only through
+`complete(map)`; use `setSession` when the session must change on pop.
 
 ## Choice providers
 

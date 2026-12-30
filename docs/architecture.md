@@ -186,8 +186,8 @@ root frame
             └── current child frame
 ```
 
-Each frame owns scenario id, current step, local context, calling step, and
-an enter guard. Global context belongs to the stack.
+Each frame owns scenario id, current step, step scope, scenario scope,
+calling step, and an enter guard. The session scope belongs to the stack.
 
 Normal navigation order:
 
@@ -199,10 +199,11 @@ current exit hook
 ```
 
 `goto` stays in one frame. `scenario`/`CALL` pushes a frame. `EXIT` pops
-without data. `COMPLETE` pops and shallow-merges returned data into the
-parent local context. `cancel` clears the frames and creates the root frame;
-the global context belongs to the session and survives it. Only
-`dismissOnRootExit=true` ends the session and drops the global context too.
+without data. `COMPLETE` pops and applies returned data to the caller by the write rules in
+[Scenario DSL §8.2](scenario-dsl.md#82-context-scopes-and-writes). `cancel`
+clears the frames and creates the root frame; the session scope survives it.
+Only `dismissOnRootExit=true` ends the session and drops the session scope
+too.
 
 Every path that leaves a step runs its exit hook exactly once, and a `FAIL`
 returned there vetoes the transition. Transition depth is bounded, so a cycle
@@ -224,9 +225,9 @@ The render pipeline runs in this order:
 4. header rows and then body rows are rendered into text blocks and fields
    with context values and localized text, and current-frame inline feedback
    fills the `toast` placeholder or is prepended when there is none;
-5. action button labels are rendered;
-6. optional action counts are applied to the finished model, and bubble,
-   callback, and sticker feedback becomes a list of host effects.
+5. action button labels are rendered (counters come from load overlays and
+   button `args`, not a separate counting SPI);
+6. bubble, callback, and sticker feedback becomes a list of host effects.
 
 Step 6 happens in `ScenarioEngine`, around the model built by
 `RenderModelBuilder`.

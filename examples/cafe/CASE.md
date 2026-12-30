@@ -29,24 +29,25 @@ Loom не рисует кнопки Telegram и не печатает `1) Мен
 | Фича движка | Где видно в кафе |
 |-------------|------------------|
 | Канал-агностичный runtime | Один граф: home → catalog → items → item → cart → checkout |
-| Child scenario + `count` | «Корзина (3)» с любого шага |
+| Child scenario + load counter | «Корзина (3)» через `load: cartButton` и `textKey` + `args` |
 | `choice` + провайдер | Категории и позиции из Java, не из YAML-списка |
 | Pagination + details | Страницы меню и карточка блюда |
 | `number` / `text` + validation | Количество 1–20, комментарий до 120 |
 | `field` / `quote` / `pre` / `*bold*` | Цена, описание, чек, акцент в тексте |
 | `invoke` + toast / `fail` | «Добавлено», пустая корзина не оформляется |
-| `cancel` | Новый заказ, global живёт |
+| `cancel` | Новый заказ, session scope живёт |
 
 ---
 
 ## 1. Welcome: разметка в теле, сценарий как кнопка
 
 Экран «Кафе Loom». Жирный акцент в одной строке YAML. «Меню» пушит child.
-«Корзина» тоже child — и просит движок дописать `(n)`.
+«Корзина» тоже child — число в подписи приходит из overlay (`CartButtonLoader`).
 
 ```yaml
 # scenario-home.yaml
 welcome:
+  load: cartButton
   body:
     - row:
         - text: "Добро пожаловать в *демо-кафе* сценариев."
@@ -59,11 +60,12 @@ welcome:
               type: scenario
               id: catalog
         - button:
-            text: "Корзина"
+            textKey: "Корзина ({0})"
+            args:
+              - ref: cart.count
             action:
               type: scenario
               id: cart
-              count: true
 ```
 
 Адаптер получает entities (`BOLD` на «демо-кафе»), не HTML и не Markdown Telegram.
@@ -106,7 +108,7 @@ pick-category:
 ```
 
 После выбора режим становится `COMMAND`: можно идти в список.
-`header.inherit` копирует local родителя — `order.category` едет в `items` без глобального костыля.
+`header.inherit` только наследует header-строки; `order.category` уже в scenario scope родителя и видна child через общий проход чтения `step → scenario → session`, а при `call`/`scenario` — через явный `in`, если нужно.
 
 > **[СКРИН 02 — Категории]**
 >
@@ -121,7 +123,7 @@ pick-category:
 ## 3. Меню: страница и карточка
 
 Пятнадцать позиций, `pageSize` 5. Провайдер `menu-items` режет окно и отвечает `count()`.
-Движок рисует `|<< < > >>|`. Тап по блюду — не `goto`, а **details**: child `item`, id в global.
+Движок рисует `|<< < > >>|`. Тап по блюду — не `goto`, а **details**: child `item`, выбранный id в scenario scope child.
 
 ```yaml
 # scenario-items.yaml
@@ -134,7 +136,7 @@ list:
       text: "В этой категории пусто"
     details:
       scenario: item
-      globalTarget: order.itemId
+      as: order.itemId
       header:
         inherit: true
     pagination:
@@ -145,7 +147,7 @@ list:
       last: { text: ">>|" }
 ```
 
-Страница живёт в global `items.page`. Вышли из карточки — список на той же странице.
+Страница живёт в step scope (`items.page`). Вышли из карточки — список на той же странице.
 
 > **[СКРИН 03 — Страница меню]**
 >
@@ -211,7 +213,7 @@ add:
               name: add-line
 ```
 
-Контроллер патчит global корзины и делает `exit` с toast «Добавлено в корзину».
+Контроллер патчит session scope корзины и делает `exit` с toast «Добавлено в корзину».
 Feedback едет на **первый кадр после возврата** — снова список, не отдельный «успех».
 
 > **[СКРИН 05 — Карточка блюда]**
@@ -236,7 +238,7 @@ Feedback едет на **первый кадр после возврата** —
 >
 > **Что снять:** сразу после «В корзину»: снова список напитков, inline-toast/quote «Добавлено в корзину», на кнопке корзины уже `(2)` (если qty=2) или `(1)`.
 >
-> **Зачем:** invoke + toast + `count: true` на одном кадре.
+> **Зачем:** invoke + toast + обновлённый счётчик корзины в overlay на одном кадре.
 
 ---
 
@@ -254,10 +256,7 @@ review:
             args:
               - ref: cart.summary
     - row:
-        - field:
-            source: error.message
-            label: "Ошибка"
-            hideWhenEmpty: true
+        - toast: true
   input:
     type: choice
     target: cart.lineId
@@ -266,7 +265,7 @@ review:
       text: "Корзина пуста"
 ```
 
-`cart.summary` собирает контроллер. Пустой checkout не проходит: `go-checkout` делает `fail`, текст в `error.message`. Toast на `FAIL` движок **не** шлёт — ошибка в теле экрана.
+`cart.summary` собирает контроллер. Пустой checkout не проходит: `go-checkout` делает `fail("Корзина пуста")` — **error toast** (inline quote при слоте `toast: true`), без записи `error.message` в context.
 
 > **[СКРИН 08 — Корзина с позициями]**
 >
@@ -280,7 +279,7 @@ review:
 >
 > **Файл:** `images/09-cart-empty-fail.png`
 >
-> **Что снять:** пустой `pre` «(пусто)», emptyState «Корзина пуста», после «Оформить» — поле «Ошибка: Корзина пуста», шаг тот же.
+> **Что снять:** пустой `pre` «(пусто)», emptyState «Корзина пуста», после «Оформить» — inline error toast «Корзина пуста», шаг тот же.
 >
 > **Зачем:** `fail` оставляет пользователя на шаге.
 
@@ -312,7 +311,7 @@ note:
 ```
 
 Подтверждение пишет заказ в stdout хоста и чистит корзину. «Новый заказ» — `cancel`:
-стек на home, `order.id` в global можно ещё показать в следующем визите.
+стек на home, `order.id` в session scope можно ещё показать в следующем визите.
 
 ```yaml
 done:
@@ -367,7 +366,7 @@ done:
 >
 > **Файл:** `images/13-telegram-start.png`
 >
-> **Что снять:** в середине корзины отправить `/start` — снова home, корзина в global не обязана исчезнуть (cancel чистит стек, не обязательно чек), одно живое сообщение, не хвост из десяти.
+> **Что снять:** в середине корзины отправить `/start` — снова home, корзина в session scope не обязана исчезнуть (cancel чистит стек, не обязательно чек), одно живое сообщение, не хвост из десяти.
 >
 > **Зачем:** адаптер мапит `/start` → `CancelAction`, сценарий не знает Telegram.
 

@@ -30,6 +30,9 @@ jobs:
           # those from forks, read it without writing entries that could evict it.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      - name: Check documentation links
+        run: ./gradlew :scenario-engine:test --tests online.digitilius.loom.engine.docs.DocsMarkdownLinkCheckTest
+
       - name: Build, test and analyse
         run: >
           ./gradlew

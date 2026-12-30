@@ -8,7 +8,7 @@
 | Decisions | GitHub issues #8 and #9 (2026-10-09) |
 | Scope | Scenario YAML documents, fragment documents, and the engine behaviour they bind to |
 
-This file is the normative specification for DSL 2.2. Phase 0 aligns the parser, JSON Schema, and the [Scenario DSL reference](../scenario-dsl.md) to this document. Until that migration finishes, the reference guide may still describe DSL 2.1 behaviour on `main`.
+This file is the normative specification for DSL 2.2. The day-to-day reference is [Scenario DSL reference](../scenario-dsl.md); it tracks this specification.
 
 ## 0. Conventions
 
@@ -20,7 +20,7 @@ This file is the normative specification for DSL 2.2. Phase 0 aligns the parser,
 
 0.4. Human-readable message patterns are quoted verbatim from the engine where fixed strings apply. `<path>` is the dotted document path in those messages, prefixed by the source label (for example `scenarios/home.yaml: steps.ask.input`). Other `<...>` tokens are placeholders. Structured validation and bootstrap diagnostics carry an RFC 6901 JSON Pointer (`pointer`) identifying the node; the dotted path may still appear inside `message`.
 
-0.5. Rules in this document describe DSL 2.2. The running engine may lag during Phase 0 migration; where behaviour still differs, [../scenario-dsl.md](../scenario-dsl.md) documents what ships on `main` until parity is complete.
+0.5. Rules in this document describe DSL 2.2 as implemented by the engine and described in [../scenario-dsl.md](../scenario-dsl.md).
 
 0.6. Proposed extensions (visibility groups, `url`/`share` actions, quiz answers, `@Guard`, generated step constants) are not part of this specification. They are tracked in a separate RFC. Stable diagnostic `code` values, JSON Pointer `pointer`, collect-all validation, and `hint` text are part of the Phase 0 core contract.
 

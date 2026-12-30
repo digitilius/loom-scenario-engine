@@ -16,7 +16,7 @@ limitations under the License.
 
 # Loom Scenario Engine
 
-YAML Scenario DSL and runtime. Channel-agnostic: adapters (Telegram, CLI, …) consume `RenderModel` via the adapter kit (`ScreenView`) and feed `InputEvent`.
+YAML Scenario DSL 2.2 and runtime. Channel-agnostic: adapters (Telegram, CLI, …) consume `RenderModel` via the adapter kit (`ScreenView`) and feed `InputEvent`.
 
 Source: <https://github.com/digitilius/loom-scenario-engine>.
 
