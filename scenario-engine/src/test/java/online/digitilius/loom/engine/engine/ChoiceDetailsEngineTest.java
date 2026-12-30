@@ -68,17 +68,13 @@ class ChoiceDetailsEngineTest {
     }
 
     @Test
-    void choiceSelectRemapsGlobalTarget(@TempDir Path tempDir) throws IOException {
+    void rejectsDetailsGlobalTargetAtLoad(@TempDir Path tempDir) throws IOException {
         writeScenarios(tempDir, "globalTarget");
-        TestHarness harness = createHarness(tempDir);
-
-        harness.engine.dispatch(new InputEvent.ChoiceInput("attention.entityId", "e1"));
-
-        ScenarioStack stack = harness.store.find("user-1").orElseThrow();
-        assertEquals("e1", stack.top().scenarioContext().get("task.id"));
-        assertNull(stack.globalContext().get("task.id"));
-        assertNull(stack.globalContext().get("attention.entityId"));
-        assertFalse(ContextHelper.isFilled(Map.of(), stack.parentOrNull().context(), "attention.entityId"));
+        online.digitilius.loom.engine.parse.ScenarioParseException ex =
+                org.junit.jupiter.api.Assertions.assertThrows(
+                        online.digitilius.loom.engine.parse.ScenarioParseException.class,
+                        () -> createHarness(tempDir));
+        assertTrue(ex.getMessage().contains("has unknown field: globalTarget"), ex.getMessage());
     }
 
     @Test

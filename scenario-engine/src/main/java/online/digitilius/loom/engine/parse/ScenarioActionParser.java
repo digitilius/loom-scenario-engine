@@ -31,7 +31,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,8 +38,8 @@ import java.util.regex.Pattern;
 final class ScenarioActionParser {
 
     private static final Set<String> GOTO_FIELDS = Set.of("type", "step");
-    private static final Set<String> SCENARIO_FIELDS = Set.of("type", "id", "header", "count", "in");
-    private static final Set<String> INVOKE_FIELDS = Set.of("type", "name", "argument", "count", "toast", "sticker");
+    private static final Set<String> SCENARIO_FIELDS = Set.of("type", "id", "header", "in");
+    private static final Set<String> INVOKE_FIELDS = Set.of("type", "name", "argument", "toast", "sticker");
     private static final Set<String> EMPTY_FIELDS = Set.of("type");
     private static final Set<String> TOAST_FIELDS = Set.of("type", "message", "messageKey", "channel", "ttl", "persist");
     private static final Set<String> TOAST_MESSAGE_FIELDS = Set.of("text", "textKey");
@@ -90,17 +89,15 @@ final class ScenarioActionParser {
         String id = requireNonBlankString(ctx, map.get("id"), path + ".id");
         boolean headerInherit = HeaderInheritParser.parse(ctx, map.get("header"), path + ".header");
         List<String> in = InKeysParser.parseOptional(ctx, map.get("in"), path + ".in");
-        Optional<Boolean> count = parseCount(ctx, map, path);
-        if (id == null || count.isEmpty()) {
+        if (id == null) {
             return null;
         }
-        return new CallScenarioAction(id, headerInherit, count.get(), in);
+        return new CallScenarioAction(id, headerInherit, false, in);
     }
 
     private static ScenarioAction parseInvoke(ParseContext ctx, Map<String, Object> map, String path) {
         YamlValues.rejectUnknown(ctx, map, INVOKE_FIELDS, path);
         String name = requireNonBlankString(ctx, map.get("name"), path + ".name");
-        Optional<Boolean> count = parseCount(ctx, map, path);
         String argument = null;
         if (map.containsKey("argument") && map.get("argument") != null) {
             Object argumentRaw = map.get("argument");
@@ -112,7 +109,7 @@ final class ScenarioActionParser {
         }
         Toast toast = map.containsKey("toast") ? parseToast(ctx, map.get("toast"), path + ".toast") : null;
         Sticker sticker = map.containsKey("sticker") ? parseSticker(ctx, map.get("sticker"), path + ".sticker") : null;
-        if (name == null || count.isEmpty()) {
+        if (name == null) {
             return null;
         }
         if (map.containsKey("toast") && toast == null) {
@@ -121,7 +118,7 @@ final class ScenarioActionParser {
         if (map.containsKey("sticker") && sticker == null) {
             return null;
         }
-        return new InvokeAction(name, argument, count.get(), toast, sticker);
+        return new InvokeAction(name, argument, false, toast, sticker);
     }
 
     static Toast parseToast(ParseContext ctx, Object raw, String path) {
@@ -333,7 +330,7 @@ final class ScenarioActionParser {
             ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a duration string like 3s");
             return null;
         }
-        Matcher matcher = DURATION_PATTERN.matcher(text.trim());
+        Matcher matcher = DURATION_PATTERN.matcher(text);
         if (!matcher.matches()) {
             ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a duration string like 3s, 500ms, 2m, or 1h");
             return null;
@@ -361,18 +358,6 @@ final class ScenarioActionParser {
     ) {
         YamlValues.rejectUnknown(ctx, map, allowed, path);
         return action;
-    }
-
-    private static Optional<Boolean> parseCount(ParseContext ctx, Map<String, Object> map, String path) {
-        if (!map.containsKey("count")) {
-            return Optional.of(Boolean.FALSE);
-        }
-        Object raw = map.get("count");
-        if (!(raw instanceof Boolean bool)) {
-            ctx.fail(DiagnosticCode.YAML_TYPE, path + ".count", path + ".count must be a boolean");
-            return Optional.empty();
-        }
-        return Optional.of(bool);
     }
 
     private static String requireNonBlankString(ParseContext ctx, Object value, String path) {

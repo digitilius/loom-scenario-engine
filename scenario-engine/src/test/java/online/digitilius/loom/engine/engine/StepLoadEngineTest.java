@@ -234,8 +234,7 @@ class StepLoadEngineTest {
                     - row:
                         id: pause-row
                         visibleWhen:
-                          key: ui.showPause
-                          filled: true
+                          filled: ui.showPause
                         items:
                           - field:
                               source: ui.showPause

@@ -14,11 +14,6 @@ steps:
               args:
                 - ref: cart.summary
       - row:
-          - field:
-              source: error.message
-              label: "Ошибка"
-              hideWhenEmpty: true
-      - row:
           - toast: true
     input:
       type: choice

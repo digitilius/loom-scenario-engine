@@ -47,11 +47,6 @@ steps:
               source: order.note
               label: "Комментарий"
       - row:
-          - field:
-              source: error.message
-              label: "Ошибка"
-              hideWhenEmpty: true
-      - row:
           - toast: true
     actions:
       - row:

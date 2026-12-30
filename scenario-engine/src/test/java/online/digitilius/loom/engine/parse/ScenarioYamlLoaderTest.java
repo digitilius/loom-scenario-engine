@@ -43,12 +43,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -1781,9 +1776,8 @@ class ScenarioYamlLoaderTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void loadsChoiceDetailsExtended(@TempDir Path tempDir) throws IOException {
-        Path file = tempDir.resolve("details-extended.yaml");
+    void rejectsChoiceDetailsGlobalTarget(@TempDir Path tempDir) throws IOException {
+        Path file = tempDir.resolve("details-global-target.yaml");
         Files.writeString(file, """
                 id: home
                 start: attention
@@ -1799,21 +1793,9 @@ class ScenarioYamlLoaderTest {
                         globalTarget: task.id
                 """);
 
-        ScenarioDefinition[] definition = new ScenarioDefinition[1];
-        List<String> warnings = captureDetailsWarnings(() -> {
-            try {
-                definition[0] = new ScenarioYamlLoader().load(file);
-            } catch (IOException ex) {
-                throw new UncheckedIOException(ex);
-            }
-        });
-        var input = definition[0].steps().get("attention").input();
-        assertEquals("task-details", input.details().scenarioId());
-        assertEquals("task.id", input.details().globalTarget());
-        assertEquals("task.id", input.details().as());
-        assertFalse(input.details().headerInherit());
-        assertEquals(1, warnings.size());
-        assertTrue(warnings.get(0).contains("deprecated key globalTarget"), warnings.get(0));
+        ScenarioParseException ex = assertThrows(ScenarioParseException.class, () -> new ScenarioYamlLoader().load(file));
+        assertEquals(DiagnosticCode.YAML_UNKNOWN_FIELD, ex.getCode());
+        assertTrue(ex.getMessage().contains("has unknown field: globalTarget"), ex.getMessage());
     }
 
     @Test
@@ -1902,7 +1884,7 @@ class ScenarioYamlLoaderTest {
 
         ScenarioParseException ex =
                 org.junit.jupiter.api.Assertions.assertThrows(ScenarioParseException.class, () -> new ScenarioYamlLoader().load(file));
-        assertTrue(ex.getMessage().contains("must not contain both as and globalTarget"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("has unknown field: globalTarget"), ex.getMessage());
     }
 
     @Test
@@ -2307,7 +2289,7 @@ class ScenarioYamlLoaderTest {
     }
 
     @Test
-    void loadsScenarioActionCount(@TempDir Path tempDir) throws IOException {
+    void rejectsScenarioActionCount(@TempDir Path tempDir) throws IOException {
         Path file = tempDir.resolve("action-count.yaml");
         Files.writeString(file, """
                 id: test
@@ -2323,23 +2305,11 @@ class ScenarioYamlLoaderTest {
                                 type: scenario
                                 id: customer-list
                                 count: true
-                          - button:
-                              text: "Open"
-                              action:
-                                type: invoke
-                                name: open-child-list
-                                argument: lines
-                                count: true
                 """);
 
-        ScenarioDefinition definition = new ScenarioYamlLoader().load(file);
-        var row = definition.steps().get("main").actions().get(0).items();
-        var scenario = (online.digitilius.loom.engine.model.action.CallScenarioAction)
-                ((online.digitilius.loom.engine.model.dsl.ScenarioButtonItem) row.get(0)).action();
-        var invoke = (online.digitilius.loom.engine.model.action.InvokeAction)
-                ((online.digitilius.loom.engine.model.dsl.ScenarioButtonItem) row.get(1)).action();
-        assertTrue(scenario.count());
-        assertTrue(invoke.count());
+        ScenarioParseException ex = assertThrows(ScenarioParseException.class, () -> new ScenarioYamlLoader().load(file));
+        assertEquals(DiagnosticCode.YAML_UNKNOWN_FIELD, ex.getCode());
+        assertTrue(ex.getMessage().contains("has unknown field: count"), ex.getMessage());
     }
 
     @Test
@@ -2924,7 +2894,7 @@ class ScenarioYamlLoaderTest {
                       - row:
                           id: pause-row
                           visibleWhen:
-                            key: recurring.status
+                            filled: recurring.status
                             eq: ACTIVE
                           items:
                             - button:
@@ -2957,9 +2927,8 @@ class ScenarioYamlLoaderTest {
                       - row:
                           id: row
                           visibleWhen:
-                            key: task.id
-                            filled:
-                            empty:
+                            filled: task.id
+                            empty: task.id
                           items:
                             - text: "x"
                 """);
@@ -2969,15 +2938,17 @@ class ScenarioYamlLoaderTest {
     }
 
     @Test
-    void loadsFilledAndEmptyBooleans(@TempDir Path tempDir) throws IOException {
-        assertEquals(VisibleWhen.Operator.FILLED, loadBodyWhen(tempDir, "filled-true", "filled: true").operator());
-        assertEquals(VisibleWhen.Operator.EMPTY, loadBodyWhen(tempDir, "filled-false", "filled: false").operator());
-        assertEquals(VisibleWhen.Operator.EMPTY, loadBodyWhen(tempDir, "empty-true", "empty: true").operator());
-        assertEquals(VisibleWhen.Operator.FILLED, loadBodyWhen(tempDir, "empty-false", "empty: false").operator());
+    void loadsOperandFilledAndEmpty(@TempDir Path tempDir) throws IOException {
+        VisibleWhen filled = loadBodyWhen(tempDir, "filled-operand", "filled: user.name");
+        assertEquals(VisibleWhen.Operator.FILLED, filled.operator());
+        assertEquals("user.name", filled.key());
+        VisibleWhen empty = loadBodyWhen(tempDir, "empty-operand", "empty: user.name");
+        assertEquals(VisibleWhen.Operator.EMPTY, empty.operator());
+        assertEquals("user.name", empty.key());
     }
 
     @Test
-    void loadsEmptyTrueOnAButton(@TempDir Path tempDir) throws IOException {
+    void loadsEmptyOperandOnAButton(@TempDir Path tempDir) throws IOException {
         Path file = tempDir.resolve("button-empty.yaml");
         Files.writeString(file, """
                 id: button-empty
@@ -2991,8 +2962,7 @@ class ScenarioYamlLoaderTest {
                             - button:
                                 text: Pause
                                 visibleWhen:
-                                  key: user.name
-                                  empty: true
+                                  empty: user.name
                                 action:
                                   type: goto
                                   step: view
@@ -3004,10 +2974,10 @@ class ScenarioYamlLoaderTest {
     }
 
     @Test
-    void nullFilledInYamlMeansFilledAndWarnsOnce(@TempDir Path tempDir) throws IOException {
-        Path file = tempDir.resolve("bare-filled.yaml");
+    void rejectsLegacyVisibleWhenKeyAndBooleanFlags(@TempDir Path tempDir) throws IOException {
+        Path file = tempDir.resolve("legacy-visible-when.yaml");
         Files.writeString(file, """
-                id: bare-filled
+                id: legacy-visible-when
                 start: view
                 steps:
                   view:
@@ -3015,67 +2985,24 @@ class ScenarioYamlLoaderTest {
                       - row:
                           visibleWhen:
                             key: user.name
-                            filled:
+                            filled: true
                           items:
                             - text: "x"
                 """);
-        List<String> warnings = captureVisibleWhenWarnings(() -> {
-            try {
-                VisibleWhen first = new ScenarioYamlLoader().load(file)
-                        .steps().get("view").body().get(0).visibleWhen();
-                VisibleWhen second = new ScenarioYamlLoader().load(file)
-                        .steps().get("view").body().get(0).visibleWhen();
-                assertEquals(VisibleWhen.Operator.FILLED, first.operator());
-                assertEquals(VisibleWhen.Operator.FILLED, second.operator());
-            } catch (IOException ex) {
-                throw new UncheckedIOException(ex);
-            }
-        });
-        assertEquals(1, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).contains("filled: true"), warnings.get(0));
-        assertTrue(warnings.get(0).contains(file.toString()), warnings.get(0));
+        ScenarioParseException ex = assertThrows(ScenarioParseException.class, () -> new ScenarioYamlLoader().load(file));
+        assertTrue(ex.getMessage().contains("has unknown key: key"), ex.getMessage());
     }
 
     @Test
-    void nullEmptyInYamlMeansEmptyAndWarnsOnce(@TempDir Path tempDir) throws IOException {
-        Path file = tempDir.resolve("bare-empty.yaml");
-        Files.writeString(file, """
-                id: bare-empty
-                start: view
-                steps:
-                  view:
-                    body:
-                      - row:
-                          visibleWhen:
-                            key: user.name
-                            empty:
-                          items:
-                            - text: "x"
-                """);
-        List<String> warnings = captureVisibleWhenWarnings(() -> {
-            try {
-                assertEquals(
-                        VisibleWhen.Operator.EMPTY,
-                        new ScenarioYamlLoader().load(file).steps().get("view").body().get(0).visibleWhen().operator());
-                new ScenarioYamlLoader().load(file);
-            } catch (IOException ex) {
-                throw new UncheckedIOException(ex);
-            }
-        });
-        assertEquals(1, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).contains("empty: true"), warnings.get(0));
-    }
-
-    @Test
-    void rejectsNonBooleanFilledAndEmpty(@TempDir Path tempDir) throws IOException {
-        assertVisibleWhenBoolean(tempDir, "filled-string", "filled: \"true\"");
-        assertVisibleWhenBoolean(tempDir, "filled-number", "filled: 1");
-        assertVisibleWhenBoolean(tempDir, "filled-map", "filled: { nested: 1 }");
-        assertVisibleWhenBoolean(tempDir, "filled-list", "filled: [1]");
-        assertVisibleWhenBoolean(tempDir, "empty-string", "empty: \"no\"");
-        assertVisibleWhenBoolean(tempDir, "empty-number", "empty: 0");
-        assertVisibleWhenBoolean(tempDir, "empty-map", "empty: { nested: 1 }");
-        assertVisibleWhenBoolean(tempDir, "empty-list", "empty: [1]");
+    void rejectsNonStringFilledAndEmptyOperands(@TempDir Path tempDir) throws IOException {
+        assertVisibleWhenOperand(tempDir, "filled-boolean", "filled: true");
+        assertVisibleWhenOperand(tempDir, "filled-number", "filled: 1");
+        assertVisibleWhenOperand(tempDir, "filled-map", "filled: { nested: 1 }");
+        assertVisibleWhenOperand(tempDir, "filled-list", "filled: [1]");
+        assertVisibleWhenOperand(tempDir, "empty-boolean", "empty: false");
+        assertVisibleWhenOperand(tempDir, "empty-number", "empty: 0");
+        assertVisibleWhenOperand(tempDir, "empty-map", "empty: { nested: 1 }");
+        assertVisibleWhenOperand(tempDir, "empty-list", "empty: [1]");
     }
 
     private static void rejectDeprecatedOperatorOnButton(Path tempDir, String operator, String value)
@@ -3093,7 +3020,7 @@ class ScenarioYamlLoaderTest {
                             - button:
                                 text: Pause
                                 visibleWhen:
-                                  key: user.name
+                                  filled: user.name
                                   %s: %s
                                 action:
                                   type: goto
@@ -3113,7 +3040,6 @@ class ScenarioYamlLoaderTest {
                     body:
                       - row:
                           visibleWhen:
-                            key: user.name
                             %s
                           items:
                             - text: "x"
@@ -3121,54 +3047,11 @@ class ScenarioYamlLoaderTest {
         return new ScenarioYamlLoader().load(file).steps().get("view").body().get(0).visibleWhen();
     }
 
-    private static void assertVisibleWhenBoolean(Path dir, String name, String operatorYaml) throws IOException {
+    private static void assertVisibleWhenOperand(Path dir, String name, String operatorYaml) throws IOException {
         ScenarioParseException ex = assertThrows(
                 ScenarioParseException.class,
                 () -> loadBodyWhen(dir, name, operatorYaml));
-        assertTrue(ex.getMessage().contains("must be a boolean"), ex.getMessage());
-    }
-
-    private static List<String> captureDetailsWarnings(Runnable action) {
-        Logger logger = Logger.getLogger(ScenarioInputParser.class.getName());
-        return captureLoggerWarnings(logger, action);
-    }
-
-    private static List<String> captureVisibleWhenWarnings(Runnable action) {
-        Logger logger = Logger.getLogger(VisibleWhenParser.class.getName());
-        return captureLoggerWarnings(logger, action);
-    }
-
-    private static List<String> captureLoggerWarnings(Logger logger, Runnable action) {
-        List<String> messages = new ArrayList<>();
-        Handler handler = new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                if (record.getMessage() != null) {
-                    messages.add(record.getMessage());
-                }
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        Level previous = logger.getLevel();
-        boolean previousUseParent = logger.getUseParentHandlers();
-        logger.setUseParentHandlers(false);
-        logger.setLevel(Level.WARNING);
-        logger.addHandler(handler);
-        try {
-            action.run();
-        } finally {
-            logger.removeHandler(handler);
-            logger.setLevel(previous);
-            logger.setUseParentHandlers(previousUseParent);
-        }
-        return messages;
+        assertTrue(ex.getMessage().contains("must be a string"), ex.getMessage());
     }
 
     private static ScenarioDefinition loadFixture(String name) {

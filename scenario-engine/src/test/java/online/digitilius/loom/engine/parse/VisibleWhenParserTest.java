@@ -19,14 +19,9 @@ package online.digitilius.loom.engine.parse;
 import online.digitilius.loom.engine.model.dsl.VisibleWhen;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -36,114 +31,94 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VisibleWhenParserTest {
 
     @Test
-    void filledAndEmptyHonorBooleanValues() {
-        List<String> warnings = capture(() -> {
-            assertEquals(VisibleWhen.Operator.FILLED, parse("filled", Boolean.TRUE, "bool.filled-true").operator());
-            assertEquals(VisibleWhen.Operator.EMPTY, parse("filled", Boolean.FALSE, "bool.filled-false").operator());
-            assertEquals(VisibleWhen.Operator.EMPTY, parse("empty", Boolean.TRUE, "bool.empty-true").operator());
-            assertEquals(VisibleWhen.Operator.FILLED, parse("empty", Boolean.FALSE, "bool.empty-false").operator());
-        });
-        assertEquals(0, warnings.size(), warnings.toString());
+    void operandFilledAndEmptyLoad() {
+        VisibleWhen filled = VisibleWhenParser.parse(
+                ParseContext.failFast("test"), Map.of("filled", "wish.cost"), "when.filled");
+        assertEquals(VisibleWhen.Operator.FILLED, filled.operator());
+        assertEquals("wish.cost", filled.key());
+
+        VisibleWhen empty = VisibleWhenParser.parse(
+                ParseContext.failFast("test"), Map.of("empty", "wishes.listCount"), "when.empty");
+        assertEquals(VisibleWhen.Operator.EMPTY, empty.operator());
+        assertEquals("wishes.listCount", empty.key());
     }
 
     @Test
-    void nullPresenceFlagMeansTrueAndWarnsOnce() {
-        List<String> warnings = capture(() -> {
-            VisibleWhen filled = parse("filled", null, "null-flag.filled");
-            VisibleWhen filledAgain = parse("filled", null, "null-flag.filled");
-            assertEquals(VisibleWhen.Operator.FILLED, filled.operator());
-            assertEquals(VisibleWhen.Operator.FILLED, filledAgain.operator());
-
-            VisibleWhen empty = parse("empty", null, "null-flag.empty");
-            parse("empty", null, "null-flag.empty");
-            assertEquals(VisibleWhen.Operator.EMPTY, empty.operator());
-        });
-        List<String> filledWarnings = warnings.stream()
-                .filter(message -> message.contains("null-flag.filled.filled"))
-                .toList();
-        assertEquals(1, filledWarnings.size(), warnings.toString());
-        assertTrue(filledWarnings.get(0).contains("null is treated as true"), filledWarnings.get(0));
-        assertTrue(filledWarnings.get(0).contains("filled: true"), filledWarnings.get(0));
-
-        List<String> emptyWarnings = warnings.stream()
-                .filter(message -> message.contains("null-flag.empty.empty"))
-                .toList();
-        assertEquals(1, emptyWarnings.size(), warnings.toString());
-        assertTrue(emptyWarnings.get(0).contains("empty: true"), emptyWarnings.get(0));
+    void legacyKeyAndBooleanFlagsAreRejected() {
+        assertUnknownKey(Map.of("key", "user.name", "filled", Boolean.TRUE), "legacy.filled-true", "key");
+        assertUnknownKey(Map.of("key", "user.name", "filled", Boolean.FALSE), "legacy.filled-false", "key");
+        Map<String, Object> bare = new LinkedHashMap<>();
+        bare.put("key", "user.name");
+        bare.put("filled", null);
+        assertUnknownKey(bare, "legacy.bare-filled", "key");
+        assertType(Map.of("filled", Boolean.TRUE), "legacy.boolean-filled", "filled");
+        assertType(Map.of("empty", Boolean.FALSE), "legacy.boolean-empty", "empty");
     }
 
     @Test
-    void nonBooleanPresenceFlagIsRejected() {
-        assertBoolean("filled", "true", "bad.filled-string");
-        assertBoolean("filled", 1, "bad.filled-number");
-        assertBoolean("filled", Map.of("a", 1), "bad.filled-map");
-        assertBoolean("filled", List.of(1), "bad.filled-list");
-        assertBoolean("empty", "no", "bad.empty-string");
-        assertBoolean("empty", 0, "bad.empty-number");
-        assertBoolean("empty", Map.of("a", 1), "bad.empty-map");
-        assertBoolean("empty", List.of("x"), "bad.empty-list");
+    void nonStringOperandsAreRejected() {
+        assertType(Map.of("filled", 1), "bad.filled-number", "filled");
+        assertType(Map.of("filled", Map.of("a", 1)), "bad.filled-map", "filled");
+        assertType(Map.of("filled", List.of(1)), "bad.filled-list", "filled");
+        assertType(Map.of("empty", " "), "bad.empty-blank", "empty");
+        ScenarioParseException blank = assertThrows(
+                ScenarioParseException.class,
+                () -> VisibleWhenParser.parse(
+                        ParseContext.failFast("test"), Map.of("empty", " "), "bad.empty-blank"));
+        assertTrue(blank.getMessage().contains("must not be blank"), blank.getMessage());
     }
 
     @Test
     void rejectsDeprecatedValueOperators() {
-        assertUnknownKey("eq", "ACTIVE", "dep.eq", "eq");
-        assertUnknownKey("neq", "OFF", "dep.neq", "neq");
-        assertUnknownKey("isTrue", Boolean.FALSE, "dep.isTrue", "isTrue");
-        assertUnknownKey("isFalse", null, "dep.isFalse", "isFalse");
+        assertUnknownKey(Map.of("eq", "ACTIVE"), "dep.eq", "eq");
+        assertUnknownKey(Map.of("neq", "OFF"), "dep.neq", "neq");
+        assertUnknownKey(Map.of("isTrue", Boolean.FALSE), "dep.isTrue", "isTrue");
+        assertUnknownKey(Map.of("isFalse", Boolean.TRUE), "dep.isFalse", "isFalse");
     }
 
     @Test
-    void multipleOperatorsFailWithoutAWarning() {
-        List<String> warnings = capture(() -> {
-            assertExactlyOne(
-                    Map.of("key", "user.name", "filled", Boolean.TRUE, "empty", Boolean.TRUE),
-                    "multi.both-true");
-            Map<String, Object> nulls = new LinkedHashMap<>();
-            nulls.put("key", "user.name");
-            nulls.put("filled", null);
-            nulls.put("empty", null);
-            assertExactlyOne(nulls, "multi.both-null");
-            assertThrows(
-                    ScenarioParseException.class,
-                    () -> VisibleWhenParser.parse(ParseContext.failFast("test"),
-                            Map.of("key", "user.name", "filled", Boolean.FALSE, "eq", "x"),
-                            "multi.filled-false-and-eq"));
-        });
-        assertEquals(0, warnings.size(), warnings.toString());
+    void multipleOrMissingOperatorsFail() {
+        assertExactlyOne(Map.of("filled", "user.name", "empty", "user.name"), "multi.both");
+        assertExactlyOne(Map.of(), "multi.none");
+        ScenarioParseException mixed = assertThrows(
+                ScenarioParseException.class,
+                () -> VisibleWhenParser.parse(
+                        ParseContext.failFast("test"),
+                        Map.of("filled", "user.name", "eq", "x"),
+                        "multi.filled-and-eq"));
+        assertTrue(mixed.getMessage().contains("has unknown key: eq"), mixed.getMessage());
     }
 
     @Test
-    void missingKeyAndNonMappingFail() {
+    void missingMappingAndForbiddenReadFail() {
         assertNull(VisibleWhenParser.parse(ParseContext.failFast("test"), null, "absent"));
         ScenarioParseException type = assertThrows(
                 ScenarioParseException.class,
                 () -> VisibleWhenParser.parse(ParseContext.failFast("test"), "filled", "shape.text"));
         assertTrue(type.getMessage().contains("must be a mapping"), type.getMessage());
-        ScenarioParseException key = assertThrows(
+        ScenarioParseException forbidden = assertThrows(
                 ScenarioParseException.class,
-                () -> VisibleWhenParser.parse(ParseContext.failFast("test"), Map.of("filled", Boolean.TRUE), "shape.no-key"));
-        assertTrue(key.getMessage().contains("shape.no-key.key is required"), key.getMessage());
+                () -> VisibleWhenParser.parse(
+                        ParseContext.failFast("test"), Map.of("filled", "error.message"), "when.forbidden"));
+        assertEquals(DiagnosticCode.YAML_FORBIDDEN_READ, forbidden.getCode());
+        assertTrue(forbidden.getMessage().contains("must not read error.message"), forbidden.getMessage());
     }
 
-    private static VisibleWhen parse(String operator, Object value, String path) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("key", "user.name");
-        map.put(operator, value);
-        return VisibleWhenParser.parse(ParseContext.failFast("test"), map, path);
-    }
-
-    private static void assertBoolean(String operator, Object value, String path) {
+    private static void assertUnknownKey(Map<String, Object> map, String path, String keyName) {
         ScenarioParseException ex = assertThrows(
                 ScenarioParseException.class,
-                () -> parse(operator, value, path));
-        assertTrue(ex.getMessage().contains(path + "." + operator + " must be a boolean"), ex.getMessage());
-    }
-
-    private static void assertUnknownKey(String operator, Object value, String path, String keyName) {
-        ScenarioParseException ex = assertThrows(
-                ScenarioParseException.class,
-                () -> parse(operator, value, path));
+                () -> VisibleWhenParser.parse(ParseContext.failFast("test"), map, path));
         assertTrue(ex.getMessage().contains(path + " has unknown key: " + keyName), ex.getMessage());
+        assertEquals(DiagnosticCode.YAML_UNKNOWN_FIELD, ex.getCode());
+    }
+
+    private static void assertType(Map<String, Object> map, String path, String operator) {
+        ScenarioParseException ex = assertThrows(
+                ScenarioParseException.class,
+                () -> VisibleWhenParser.parse(ParseContext.failFast("test"), map, path));
+        assertTrue(ex.getMessage().contains(path + "." + operator + " must be a string")
+                        || ex.getMessage().contains(path + "." + operator + " must not be blank"),
+                ex.getMessage());
     }
 
     private static void assertExactlyOne(Map<String, Object> map, String path) {
@@ -151,39 +126,6 @@ class VisibleWhenParserTest {
                 ScenarioParseException.class,
                 () -> VisibleWhenParser.parse(ParseContext.failFast("test"), map, path));
         assertTrue(ex.getMessage().contains("must contain exactly one operator"), ex.getMessage());
-    }
-
-    private static List<String> capture(Runnable action) {
-        Logger logger = Logger.getLogger(VisibleWhenParser.class.getName());
-        List<String> messages = new ArrayList<>();
-        Handler handler = new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                if (record.getMessage() != null) {
-                    messages.add(record.getMessage());
-                }
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        Level previous = logger.getLevel();
-        boolean previousUseParent = logger.getUseParentHandlers();
-        logger.setUseParentHandlers(false);
-        logger.setLevel(Level.WARNING);
-        logger.addHandler(handler);
-        try {
-            action.run();
-        } finally {
-            logger.removeHandler(handler);
-            logger.setLevel(previous);
-            logger.setUseParentHandlers(previousUseParent);
-        }
-        return messages;
+        assertEquals(DiagnosticCode.YAML_SHAPE, ex.getCode());
     }
 }

@@ -50,4 +50,16 @@ final class RowSyntax {
         }
         return items;
     }
+
+    /**
+     * A mapping-form row or a button may declare {@code visible} or {@code visibleWhen}, never both.
+     */
+    static void rejectVisibleTogether(ParseContext ctx, Map<String, Object> map, String path) {
+        if (map.containsKey("visible") && map.containsKey("visibleWhen")) {
+            ctx.fail(
+                    DiagnosticCode.ROW_SHAPE,
+                    path,
+                    path + " declares both visible and visibleWhen; use one of them");
+        }
+    }
 }

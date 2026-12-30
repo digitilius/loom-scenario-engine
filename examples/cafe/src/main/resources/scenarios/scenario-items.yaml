@@ -20,7 +20,7 @@ steps:
         text: "В этой категории пусто"
       details:
         scenario: item
-        globalTarget: order.itemId
+        as: order.itemId
         header:
           inherit: true
       pagination:
@@ -40,7 +40,6 @@ steps:
               action:
                 type: scenario
                 id: cart
-                count: true
           - button:
               text: "Назад"
               action:

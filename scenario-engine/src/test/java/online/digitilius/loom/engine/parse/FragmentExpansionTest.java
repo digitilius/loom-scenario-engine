@@ -378,7 +378,7 @@ class FragmentExpansionTest {
                     body:
                       - row:
                           visibleWhen:
-                            key: task.id
+                            filled: task.id
                             eq: DONE
                           items:
                             - text: "From fragment"

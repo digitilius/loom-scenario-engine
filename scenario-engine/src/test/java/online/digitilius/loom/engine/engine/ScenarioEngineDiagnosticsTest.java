@@ -44,6 +44,7 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,9 +58,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ScenarioEngineDiagnosticsTest {
 
     @Test
-    void brokenCountableFailsTheDispatch(@TempDir Path tempDir) throws IOException {
-        writeCountingScenarios(tempDir);
-        ScenarioRegistry registry = loadRegistry(tempDir);
+    void brokenCountableFailsTheDispatch() {
+        ScenarioRegistry registry = countingRegistry();
         Countable broken = new Countable() {
             @Override
             public boolean supports(ScenarioAction action, CountContext ctx) {
@@ -165,29 +165,27 @@ class ScenarioEngineDiagnosticsTest {
         return registry;
     }
 
-    private static void writeCountingScenarios(Path tempDir) throws IOException {
-        Files.writeString(tempDir.resolve("scenario-home.yaml"), """
-                id: home
-                start: main
-                steps:
-                  main:
-                    body: []
-                    actions:
-                      - row:
-                          - button:
-                              text: "Customers"
-                              action:
-                                type: scenario
-                                id: customer-list
-                                count: true
-                """);
-        Files.writeString(tempDir.resolve("scenario-customer-list.yaml"), """
-                id: customer-list
-                start: list
-                steps:
-                  list:
-                    body: []
-                """);
+    private static ScenarioRegistry countingRegistry() {
+        ScenarioRegistry registry = new ScenarioRegistry();
+        registry.register(new online.digitilius.loom.engine.model.ScenarioDefinition(
+                "home",
+                "main",
+                false,
+                Map.of("main", new online.digitilius.loom.engine.model.ScenarioStep(
+                        List.of(),
+                        List.of(new online.digitilius.loom.engine.model.dsl.ScenarioRow(List.of(
+                                new online.digitilius.loom.engine.model.dsl.ScenarioButtonItem(
+                                        online.digitilius.loom.engine.model.dsl.ResolvableText.literal("Customers"),
+                                        new online.digitilius.loom.engine.model.action.CallScenarioAction(
+                                                "customer-list", false, true))))),
+                        null))));
+        registry.register(new online.digitilius.loom.engine.model.ScenarioDefinition(
+                "customer-list",
+                "list",
+                false,
+                Map.of("list", new online.digitilius.loom.engine.model.ScenarioStep(List.of(), List.of(), null))));
+        registry.freeze();
+        return registry;
     }
 
     private static void writeNumberScenario(Path tempDir) throws IOException {
