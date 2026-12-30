@@ -35,7 +35,6 @@
             <Class name="online.digitilius.loom.engine.bootstrap.ScenarioBootstrap"/>
             <Class name="online.digitilius.loom.engine.bootstrap.ScenarioHotDeployer"/>
             <Class name="online.digitilius.loom.engine.bootstrap.ScenarioRegistrationContext"/>
-            <Class name="online.digitilius.loom.engine.choice.ListOrEnumCountable"/>
             <Class name="online.digitilius.loom.engine.controller.ScenarioControllerDispatcher"/>
             <Class name="online.digitilius.loom.engine.engine.ScenarioEngine"/>
             <Class name="online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithm"/>

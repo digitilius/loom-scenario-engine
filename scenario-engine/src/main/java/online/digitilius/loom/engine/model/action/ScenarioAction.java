@@ -21,8 +21,4 @@ package online.digitilius.loom.engine.model.action;
  */
 public sealed interface ScenarioAction
         permits GotoAction, CallScenarioAction, InvokeAction, CancelAction, ExitAction {
-
-    default boolean count() {
-        return false;
-    }
 }

@@ -94,8 +94,7 @@ class DanglingGotoDispatchTest {
                 stubAdapter(),
                 new DefaultChoiceOptionsResolver(providerRegistry),
                 InputParserRegistry.createDefault(clock),
-                InputValidatorRegistry.createDefault(clock),
-                List.of());
+                InputValidatorRegistry.createDefault(clock));
     }
 
     private static ScenarioAdapterContext stubAdapter() {

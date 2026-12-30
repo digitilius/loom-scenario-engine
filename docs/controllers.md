@@ -395,35 +395,12 @@ Map<String, Object> tasksList(LoaderContext ctx) {
 Only scalar `load: <name>` is valid YAML. Tab or page switches belong in the step
 scope (`invoke` → `stay()` with a patch); the next render recomputes the overlay.
 
-## Action counts
+## Button counters
 
-YAML `count: true` asks the engine to append ` (n)` to a scenario or invoke
-button. The bundled `Countable` handles a child scenario whose start step is
-a choice. Applications can provide additional Spring beans:
-
-```java
-@Component
-public class PendingCount implements Countable {
-
-    @Override
-    public boolean supports(ScenarioAction action, CountContext context) {
-        return action instanceof InvokeAction invoke
-                && "open-pending".equals(invoke.name());
-    }
-
-    @Override
-    public long count(ScenarioAction action, CountContext context) {
-        return pendingService.count();
-    }
-}
-```
-
-When no `Countable` supports the action, the label stays as written — an
-opt-in counter nobody implements is not an error. A `Countable` that throws
-is a different matter: the failure is wrapped in `ScenarioRuntimeException`
-naming the countable class, the action, and the current step, with the
-original exception as the cause, instead of quietly rendering the button
-without its number.
+DSL 2.2 has no `count` key on actions and no counting SPI. Put the number in
+a render-time `load` overlay and show it on the button with `textKey` (or
+`text`) plus `args: [ { ref: <key> } ]`. See [Scenario DSL reference](scenario-dsl.md)
+and the `examples/cafe` cart button (`load: cartButton`, `CartButtonLoader`).
 
 ## Related guides
 

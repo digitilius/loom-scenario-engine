@@ -17,8 +17,6 @@
 package online.digitilius.loom.engine.engine;
 
 import online.digitilius.loom.engine.choice.ChoiceProviderRegistry;
-import online.digitilius.loom.engine.choice.CountContext;
-import online.digitilius.loom.engine.choice.Countable;
 import online.digitilius.loom.engine.choice.DefaultChoiceOptionsResolver;
 import online.digitilius.loom.engine.controller.ScenarioControllerDispatcher;
 import online.digitilius.loom.engine.i18n.ScenarioMessageResolver;
@@ -26,7 +24,6 @@ import online.digitilius.loom.engine.i18n.ScenarioRenderContext;
 import online.digitilius.loom.engine.input.InputParserRegistry;
 import online.digitilius.loom.engine.model.ScenarioInstance;
 import online.digitilius.loom.engine.model.ScenarioStack;
-import online.digitilius.loom.engine.model.action.ScenarioAction;
 import online.digitilius.loom.engine.parse.ScenarioDirectoryLoader;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.registry.ScenarioHandlerRegistry;
@@ -58,33 +55,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ScenarioEngineDiagnosticsTest {
 
     @Test
-    void brokenCountableFailsTheDispatch() {
-        ScenarioRegistry registry = countingRegistry();
-        Countable broken = new Countable() {
-            @Override
-            public boolean supports(ScenarioAction action, CountContext ctx) {
-                return true;
-            }
-
-            @Override
-            public long count(ScenarioAction action, CountContext ctx) {
-                throw new IllegalStateException("counter backend is down");
-            }
-        };
-        ScenarioEngine engine = engine(registry, store("home", "main"), null, List.of(broken));
-
-        ScenarioRuntimeException ex = assertThrows(
-                ScenarioRuntimeException.class,
-                () -> engine.dispatch(new InputEvent.SystemEvent.Render()));
-
-        assertTrue(ex.getMessage().contains("scenario home step main"), ex.getMessage());
-        assertInstanceOf(IllegalStateException.class, ex.getCause());
-    }
-
-    @Test
     void callbackWithoutActionIsRejected(@TempDir Path tempDir) throws IOException {
         ScenarioRegistry registry = loadRegistry(tempDir);
-        ScenarioEngine engine = engine(registry, store("home", "main"), null, List.of());
+        ScenarioEngine engine = engine(registry, store("home", "main"), null);
 
         IllegalArgumentException ex = assertThrows(
                 IllegalArgumentException.class,
@@ -98,7 +71,7 @@ class ScenarioEngineDiagnosticsTest {
         writeNumberScenario(tempDir);
         ScenarioRegistry registry = loadRegistry(tempDir);
         InMemoryScenarioStore store = store("amount", "enter");
-        ScenarioEngine engine = engine(registry, store, localizedContext(), List.of());
+        ScenarioEngine engine = engine(registry, store, localizedContext());
 
         engine.dispatch(new InputEvent.TextInput("not-a-number"));
 
@@ -112,7 +85,7 @@ class ScenarioEngineDiagnosticsTest {
         writeNumberScenario(tempDir);
         ScenarioRegistry registry = loadRegistry(tempDir);
         InMemoryScenarioStore store = store("amount", "enter");
-        ScenarioEngine engine = engine(registry, store, null, List.of());
+        ScenarioEngine engine = engine(registry, store, null);
 
         engine.dispatch(new InputEvent.TextInput("not-a-number"));
 
@@ -125,7 +98,7 @@ class ScenarioEngineDiagnosticsTest {
     void exhaustedScriptEndsTheRunLoop(@TempDir Path tempDir) throws IOException {
         writeNumberScenario(tempDir);
         ScenarioRegistry registry = loadRegistry(tempDir, "amount");
-        ScenarioEngine engine = engine(registry, new InMemoryScenarioStore(), null, List.of());
+        ScenarioEngine engine = engine(registry, new InMemoryScenarioStore(), null);
 
         ScriptScenarioRenderer renderer = new ScriptScenarioRenderer();
 
@@ -165,29 +138,6 @@ class ScenarioEngineDiagnosticsTest {
         return registry;
     }
 
-    private static ScenarioRegistry countingRegistry() {
-        ScenarioRegistry registry = new ScenarioRegistry();
-        registry.register(new online.digitilius.loom.engine.model.ScenarioDefinition(
-                "home",
-                "main",
-                false,
-                Map.of("main", new online.digitilius.loom.engine.model.ScenarioStep(
-                        List.of(),
-                        List.of(new online.digitilius.loom.engine.model.dsl.ScenarioRow(List.of(
-                                new online.digitilius.loom.engine.model.dsl.ScenarioButtonItem(
-                                        online.digitilius.loom.engine.model.dsl.ResolvableText.literal("Customers"),
-                                        new online.digitilius.loom.engine.model.action.CallScenarioAction(
-                                                "customer-list", false, true))))),
-                        null))));
-        registry.register(new online.digitilius.loom.engine.model.ScenarioDefinition(
-                "customer-list",
-                "list",
-                false,
-                Map.of("list", new online.digitilius.loom.engine.model.ScenarioStep(List.of(), List.of(), null))));
-        registry.freeze();
-        return registry;
-    }
-
     private static void writeNumberScenario(Path tempDir) throws IOException {
         Files.writeString(tempDir.resolve("scenario-amount.yaml"), """
                 id: amount
@@ -203,8 +153,7 @@ class ScenarioEngineDiagnosticsTest {
 
     private static ScenarioEngine engine(ScenarioRegistry registry,
                                          InMemoryScenarioStore store,
-                                         ScenarioRenderContext renderContext,
-                                         List<Countable> countables) {
+                                         ScenarioRenderContext renderContext) {
         ChoiceProviderRegistry providerRegistry = new ChoiceProviderRegistry();
         providerRegistry.freeze();
         ScenarioHandlerRegistry handlers = new ScenarioHandlerRegistry();
@@ -220,8 +169,7 @@ class ScenarioEngineDiagnosticsTest {
                 stubAdapter("user-1", renderContext),
                 new DefaultChoiceOptionsResolver(providerRegistry),
                 InputParserRegistry.createDefault(clock),
-                InputValidatorRegistry.createDefault(clock),
-                countables);
+                InputValidatorRegistry.createDefault(clock));
     }
 
     private static ScenarioRenderContext localizedContext() {

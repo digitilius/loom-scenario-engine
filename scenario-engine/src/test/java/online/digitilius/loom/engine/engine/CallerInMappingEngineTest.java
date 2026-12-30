@@ -95,7 +95,7 @@ class CallerInMappingEngineTest {
 
         harness.algorithm.transitionReturningFeedback(
                 harness.stack,
-                new CallScenarioAction("child", false, false, List.of("user.id")),
+                new CallScenarioAction("child", false, List.of("user.id")),
                 null);
 
         assertEquals("u-42", harness.stack.top().scenarioContext().get("user.id"));
@@ -120,7 +120,7 @@ class CallerInMappingEngineTest {
 
         harness.algorithm.transitionReturningFeedback(
                 harness.stack,
-                new CallScenarioAction("child", false, false, List.of("blank", "nil")),
+                new CallScenarioAction("child", false, List.of("blank", "nil")),
                 null);
 
         Map<String, Object> childScenario = harness.stack.top().scenarioContext();

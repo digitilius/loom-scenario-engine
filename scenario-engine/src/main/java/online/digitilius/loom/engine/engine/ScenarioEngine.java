@@ -19,8 +19,6 @@ package online.digitilius.loom.engine.engine;
 import online.digitilius.loom.engine.choice.ChoiceOptionsResolver;
 import online.digitilius.loom.engine.context.ContextResolver;
 import online.digitilius.loom.engine.choice.ChoiceProviderContext;
-import online.digitilius.loom.engine.choice.CountContext;
-import online.digitilius.loom.engine.choice.Countable;
 import online.digitilius.loom.engine.engine.defaults.DefaultValueResolver;
 import online.digitilius.loom.engine.i18n.ScenarioRenderContext;
 import online.digitilius.loom.engine.input.InputParserRegistry;
@@ -129,16 +127,12 @@ public class ScenarioEngine {
     private final InputValidatorRegistry inputValidatorRegistry;
     private final DefaultValueResolver defaultValueResolver;
     private final InstanceGuard instanceGuard;
-    private final List<Countable> countables;
     private final ScenarioDiagnostics diagnostics;
     private final ScenarioLoadRegistry loadRegistry;
     private ScenarioStack stack;
     private FrameFeedback frameFeedback = FrameFeedback.NONE;
     private RenderOverlay renderOverlay;
 
-    /**
-     * Creates an engine without additional action counters.
-     */
     public ScenarioEngine(
             ScenarioRegistry registry,
             ScenarioStore store,
@@ -156,31 +150,6 @@ public class ScenarioEngine {
                 choiceOptionsResolver,
                 inputParserRegistry,
                 inputValidatorRegistry,
-                List.of());
-    }
-
-    /**
-     * Creates an engine with all runtime collaborators.
-     */
-    public ScenarioEngine(
-            ScenarioRegistry registry,
-            ScenarioStore store,
-            ScenarioTransitionAlgorithm transitionAlgorithm,
-            ScenarioAdapterContext adapterContext,
-            ChoiceOptionsResolver choiceOptionsResolver,
-            InputParserRegistry inputParserRegistry,
-            InputValidatorRegistry inputValidatorRegistry,
-            List<Countable> countables
-    ) {
-        this(
-                registry,
-                store,
-                transitionAlgorithm,
-                adapterContext,
-                choiceOptionsResolver,
-                inputParserRegistry,
-                inputValidatorRegistry,
-                countables,
                 ScenarioDiagnostics.noop(),
                 new ScenarioLoadRegistry());
     }
@@ -197,7 +166,6 @@ public class ScenarioEngine {
             ChoiceOptionsResolver choiceOptionsResolver,
             InputParserRegistry inputParserRegistry,
             InputValidatorRegistry inputValidatorRegistry,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics
     ) {
         this(
@@ -208,7 +176,6 @@ public class ScenarioEngine {
                 choiceOptionsResolver,
                 inputParserRegistry,
                 inputValidatorRegistry,
-                countables,
                 diagnostics,
                 new ScenarioLoadRegistry());
     }
@@ -224,7 +191,6 @@ public class ScenarioEngine {
             ChoiceOptionsResolver choiceOptionsResolver,
             InputParserRegistry inputParserRegistry,
             InputValidatorRegistry inputValidatorRegistry,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics,
             ScenarioLoadRegistry loadRegistry
     ) {
@@ -235,7 +201,6 @@ public class ScenarioEngine {
         this.choiceOptionsResolver = choiceOptionsResolver;
         this.inputParserRegistry = inputParserRegistry;
         this.inputValidatorRegistry = inputValidatorRegistry;
-        this.countables = List.copyOf(countables == null ? List.of() : countables);
         this.diagnostics = diagnostics == null ? ScenarioDiagnostics.noop() : diagnostics;
         this.loadRegistry = loadRegistry == null ? new ScenarioLoadRegistry() : loadRegistry;
 
@@ -509,21 +474,19 @@ public class ScenarioEngine {
         if (renderOverlay.anyLoaderFailed()) {
             feedback = mergeLoaderErrorToast(feedback);
         }
-        RenderModel model = applyActionCounts(
-                RenderModelBuilder.buildFromHeaderParts(
-                        headerSegments,
-                        headerImage,
-                        step,
-                        bodyScope,
-                        mode,
-                        renderContext,
-                        choiceOptionsResolver,
-                        providerContext,
-                        defaultValueResolver,
-                        feedback.toast(),
-                        stack
-                ),
-                providerContext);
+        RenderModel model = RenderModelBuilder.buildFromHeaderParts(
+                headerSegments,
+                headerImage,
+                step,
+                bodyScope,
+                mode,
+                renderContext,
+                choiceOptionsResolver,
+                providerContext,
+                defaultValueResolver,
+                feedback.toast(),
+                stack
+        );
         List<HostEffect> effects = feedbackEffects(feedback, bodyScope, renderContext);
         this.frameFeedback = feedback.afterRender();
         return new EngineResult.Render(
@@ -570,54 +533,6 @@ public class ScenarioEngine {
             effects.add(new HostEffect.ShowSticker(feedback.sticker()));
         }
         return List.copyOf(effects);
-    }
-
-    private RenderModel applyActionCounts(RenderModel model, ChoiceProviderContext providerContext) {
-        if (countables.isEmpty()) {
-            return model;
-        }
-        CountContext countContext = new CountContext(providerContext);
-        List<List<ActionRender>> rows = new ArrayList<>();
-        boolean changed = false;
-        for (List<ActionRender> row : model.actionRows()) {
-            List<ActionRender> newRow = new ArrayList<>(row.size());
-            for (ActionRender actionRender : row) {
-                ActionRender counted = applyCount(actionRender, countContext);
-                changed |= counted != actionRender;
-                newRow.add(counted);
-            }
-            rows.add(newRow);
-        }
-        if (!changed) {
-            return model;
-        }
-        return new RenderModel(
-                model.textBlocks(),
-                model.fields(),
-                rows,
-                model.input(),
-                model.interactionMode(),
-                model.imageClasspath(),
-                model.poll());
-    }
-
-    private ActionRender applyCount(ActionRender actionRender, CountContext countContext) {
-        ScenarioAction action = actionRender.action();
-        if (action == null || !action.count()) {
-            return actionRender;
-        }
-        for (Countable countable : countables) {
-            try {
-                if (countable.supports(action, countContext)) {
-                    long n = countable.count(action, countContext);
-                    return new ActionRender(actionRender.text() + " (" + n + ")", action);
-                }
-            } catch (RuntimeException ex) {
-                throw new ScenarioRuntimeException("Countable " + countable.getClass().getName()
-                        + " failed for action " + action + " at " + currentLocation(), ex);
-            }
-        }
-        return actionRender;
     }
 
     private String currentLocation() {

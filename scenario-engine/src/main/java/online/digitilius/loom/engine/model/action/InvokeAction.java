@@ -24,7 +24,6 @@ import java.util.Objects;
 public record InvokeAction(
         String name,
         String argument,
-        boolean count,
         Toast toast,
         Sticker sticker
 ) implements ScenarioAction {
@@ -37,14 +36,10 @@ public record InvokeAction(
     }
 
     public InvokeAction(String name) {
-        this(name, null, false, null, null);
+        this(name, null, null, null);
     }
 
     public InvokeAction(String name, String argument) {
-        this(name, argument, false, null, null);
-    }
-
-    public InvokeAction(String name, String argument, boolean count) {
-        this(name, argument, count, null, null);
+        this(name, argument, null, null);
     }
 }

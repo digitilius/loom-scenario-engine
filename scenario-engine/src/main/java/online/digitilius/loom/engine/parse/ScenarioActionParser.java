@@ -92,7 +92,7 @@ final class ScenarioActionParser {
         if (id == null) {
             return null;
         }
-        return new CallScenarioAction(id, headerInherit, false, in);
+        return new CallScenarioAction(id, headerInherit, in);
     }
 
     private static ScenarioAction parseInvoke(ParseContext ctx, Map<String, Object> map, String path) {
@@ -118,7 +118,7 @@ final class ScenarioActionParser {
         if (map.containsKey("sticker") && sticker == null) {
             return null;
         }
-        return new InvokeAction(name, argument, false, toast, sticker);
+        return new InvokeAction(name, argument, toast, sticker);
     }
 
     static Toast parseToast(ParseContext ctx, Object raw, String path) {

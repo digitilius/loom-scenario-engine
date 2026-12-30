@@ -125,7 +125,6 @@ package com.example.scenario;
 
 import online.digitilius.loom.engine.adapter.SimpleAdapterContext;
 import online.digitilius.loom.engine.choice.ChoiceOptionsResolver;
-import online.digitilius.loom.engine.choice.Countable;
 import online.digitilius.loom.engine.engine.ScenarioDiagnostics;
 import online.digitilius.loom.engine.engine.ScenarioEngine;
 import online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithmFactory;
@@ -135,7 +134,6 @@ import online.digitilius.loom.engine.store.ScenarioStore;
 import online.digitilius.loom.engine.validation.InputValidatorRegistry;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 public final class ScenarioEngineFactory {
@@ -148,7 +146,6 @@ public final class ScenarioEngineFactory {
     private final ChoiceOptionsResolver choices;
     private final InputParserRegistry parsers;
     private final InputValidatorRegistry validators;
-    private final List<Countable> countables;
     private final ScenarioDiagnostics diagnostics;
     private final Map<String, ScenarioEngine> engines =
             new LinkedHashMap<>(16, 0.75f, true) {
@@ -166,7 +163,6 @@ public final class ScenarioEngineFactory {
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics
     ) {
         this.scenarios = scenarios;
@@ -175,7 +171,6 @@ public final class ScenarioEngineFactory {
         this.choices = choices;
         this.parsers = parsers;
         this.validators = validators;
-        this.countables = List.copyOf(countables);
         this.diagnostics = diagnostics;
     }
 
@@ -188,7 +183,6 @@ public final class ScenarioEngineFactory {
                 choices,
                 parsers,
                 validators,
-                countables,
                 diagnostics
         ));
     }
@@ -228,11 +222,10 @@ class ScenarioRuntimeConfiguration {
             ChoiceOptionsResolver choices,
             InputParserRegistry parsers,
             InputValidatorRegistry validators,
-            List<Countable> countables,
             ScenarioDiagnostics diagnostics
     ) {
         return new ScenarioEngineFactory(
-                scenarios, store, transitions, choices, parsers, validators, countables, diagnostics);
+                scenarios, store, transitions, choices, parsers, validators, diagnostics);
     }
 }
 ```

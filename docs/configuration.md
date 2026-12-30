@@ -30,7 +30,6 @@ beans including:
 - `ScenarioTransitionAlgorithmFactory`;
 - `ChoiceOptionsResolver`;
 - default input parser and validator registries;
-- the default choice-based action counter;
 - `ScenarioDiagnostics` (SLF4J and optional Micrometer listeners).
 
 Bootstrap loads classpath fragments, loads descriptors attached to
@@ -177,12 +176,9 @@ stored ids, as part of rolling out the new definitions.
 
 ## Failures the engine reports
 
-The runtime does not hide host defects behind an unchanged screen. Three cases
+The runtime does not hide host defects behind an unchanged screen. Two cases
 that used to render silently now stop the dispatch:
 
-- a `Countable` that throws is wrapped in `ScenarioRuntimeException` naming the
-  countable class, the action and the current step, instead of rendering the
-  button without its counter;
 - a choice input whose `source` has no registered `ChoiceProvider`, or whose
   provider returns duplicate or `null` option values, raises
   `ScenarioRuntimeException` naming the source, the scenario and the step,

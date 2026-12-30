@@ -2285,7 +2285,6 @@ class ScenarioYamlLoaderTest {
         var button = (online.digitilius.loom.engine.model.dsl.ScenarioButtonItem) definition.steps()
                 .get("main").actions().get(0).items().get(0);
         assertTrue(((online.digitilius.loom.engine.model.action.CallScenarioAction) button.action()).headerInherit());
-        assertFalse(((online.digitilius.loom.engine.model.action.CallScenarioAction) button.action()).count());
     }
 
     @Test

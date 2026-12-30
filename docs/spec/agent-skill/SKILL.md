@@ -159,7 +159,7 @@ Use `fail(msg)` with a user-safe message for expected business errors. Throw onl
 - Hot deploy runs the same checks as startup, including `load`/`commit` names and commit handler signatures.
 - **Navigation from `@OnStepExit` is ignored.**
 - **Legacy `name: op:arg` resolves `@Action("op")`.** Always use `name` + `argument`.
-- **`count: true` and `Countable` still work today but are removed in 2.1** (`<path> has unknown field: count`). Use the counter pattern below.
+- **`count: true` and `Countable` are removed in DSL 2.2** (`<path> has unknown field: count`). Use the counter pattern below.
 
 ## Canonical patterns
 

@@ -140,7 +140,6 @@ class OnReturnResumeVetoTest {
                 null,
                 InputParserRegistry.createDefault(CLOCK),
                 InputValidatorRegistry.createDefault(CLOCK),
-                List.of(),
                 ScenarioDiagnostics.noop(),
                 loads);
         engine.dispatch(new InputEvent.SystemEvent.Render());

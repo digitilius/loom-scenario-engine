@@ -31,10 +31,7 @@ class FrameFeedbackTest {
     @Test
     void controllerResultOverridesActionToastAndSticker() {
         InvokeAction action = new InvokeAction(
-                "save",
-                null,
-                false,
-                Toast.info("from-yaml"),
+                "save", null, Toast.info("from-yaml"),
                 Sticker.pool("yaml-pool"));
         ControllerResult result = ControllerResult.stay()
                 .withToast(Toast.success("from-cr"))

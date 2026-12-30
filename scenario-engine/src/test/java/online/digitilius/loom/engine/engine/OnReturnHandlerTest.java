@@ -124,7 +124,6 @@ class OnReturnHandlerTest {
                         java.time.Clock.systemUTC()),
                 online.digitilius.loom.engine.validation.InputValidatorRegistry.createDefault(
                         java.time.Clock.systemUTC()),
-                java.util.List.of(),
                 ScenarioDiagnostics.noop(),
                 loads);
         engine.dispatch(new InputEvent.SystemEvent.Render());

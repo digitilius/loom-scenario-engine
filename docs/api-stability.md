@@ -68,13 +68,18 @@ Interfaces a host implements. A new method added to one of them arrives as a
 | `store.ScenarioStore` | Persist a stack per `instanceId` | [Configuration](configuration.md#bundled-stores) |
 | `choice.ChoiceProvider` | Resolve and count dynamic choice options | [Scenario DSL reference](scenario-dsl.md) |
 | `choice.ChoiceOptionsResolver` | Replace the whole option resolution strategy | [Architecture](architecture.md#extension-points) |
-| `choice.Countable` | Compute opt-in action badges | [Controllers](controllers.md) |
 | `i18n.ScenarioMessageResolver` | Resolve message keys | [Configuration](configuration.md#localization) |
 | `adapter.ControlBinding` | Map typed controls to host payloads | [Adapter kit](adapter-kit.md) |
 | `adapter.HostEffectSink` | Deliver host-owned side effects | [Feedback](feedback.md) |
 | `adapter.ClasspathAssets` | Load classpath media for a render | [Adapter kit](adapter-kit.md) |
 | `bootstrap.ScenarioDefinitionContributor` | Register generated definitions during bootstrap | [Architecture](architecture.md#extension-points) |
 | `engine.ScenarioDiagnostics` | Observe dispatch and failures without logging inside the engine | [Configuration](configuration.md#diagnostics) |
+
+The counting SPI (`choice.Countable`, `CountContext`, and the bundled
+`ListOrEnumCountable` bean) is not part of DSL 2.2. `ScenarioEngine`
+constructors no longer accept `List<Countable>`. Show button badges with a
+`@ScenarioLoad` overlay and `textKey` / `text` plus `args` (see
+[Controllers](controllers.md#button-counters)).
 
 ### Loading YAML yourself
 

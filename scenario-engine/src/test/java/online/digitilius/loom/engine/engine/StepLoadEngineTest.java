@@ -391,7 +391,6 @@ class StepLoadEngineTest {
                 resolver,
                 InputParserRegistry.createDefault(CLOCK),
                 InputValidatorRegistry.createDefault(CLOCK),
-                List.of(),
                 diagnostics,
                 loads);
     }

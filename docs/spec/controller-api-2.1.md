@@ -339,7 +339,7 @@ A provider MUST NOT navigate and MUST NOT modify scenario state.
 
 9.6. **[CURRENT]** `source.enum` and `source.options` need no provider; the engine builds the options (`EnumChoiceSources`, spec §13.8.2–13.8.3). Enum class and constants are validated at bootstrap and at hot deploy (§13).
 
-9.7. **[REMOVED]** The `Countable` SPI (`….choice.Countable`, `CountContext`, the bundled `ListOrEnumCountable`) and YAML `count: true` on `scenario`/`invoke` actions are not part of 2.1 (spec §12.3, §17). Counters come from a loader (§10.8). On the baseline, `Countable` beans still append ` (n)` to labels of actions with `count: true`; the corpus does not use it.
+9.7. **[REMOVED]** The `Countable` SPI (`….choice.Countable`, `CountContext`, the bundled `ListOrEnumCountable`) and YAML `count: true` on `scenario`/`invoke` actions are not part of 2.2 (spec §12.3, §17). Counters come from a loader (§10.8) and button `textKey` + `args`.
 
 ## 10. Loaders
 
