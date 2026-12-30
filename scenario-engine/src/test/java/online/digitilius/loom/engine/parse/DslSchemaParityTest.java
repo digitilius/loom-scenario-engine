@@ -320,16 +320,18 @@ class DslSchemaParityTest {
                     }
                 }
             }
-            ScenarioYamlLoader loader = new ScenarioYamlLoader(fragments);
+            ValidationReport report = ScenarioDocuments.validateYaml(source, yaml, fragments);
             if (corpusCase.category() == Category.VALID) {
-                loader.loadFromString(yaml);
+                if (!report.ok()) {
+                    return ParserOutcome.fail(report.issues().toString());
+                }
+                new ScenarioYamlLoader(fragments).loadFromString(yaml);
                 return ParserOutcome.ok();
             }
-            ValidationReport report = loader.collectFromString(yaml);
             if (!report.ok()) {
                 return ParserOutcome.fail(report.issues().toString());
             }
-            loader.loadFromString(yaml);
+            new ScenarioYamlLoader(fragments).loadFromString(yaml);
             return ParserOutcome.ok();
         } catch (ScenarioParseException ex) {
             return ParserOutcome.fail(ex.getMessage());
