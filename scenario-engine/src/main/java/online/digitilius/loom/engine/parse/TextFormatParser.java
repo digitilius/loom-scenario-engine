@@ -50,10 +50,10 @@ final class TextFormatParser {
             return validate(List.of(parseToken(token, path)), path);
         }
         if (!(raw instanceof List<?> list)) {
-            throw new ScenarioParseException(path + " must be a style token or a list of style tokens");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a style token or a list of style tokens");
         }
         if (list.isEmpty()) {
-            throw new ScenarioParseException(path + " must not be empty");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be empty");
         }
         List<TextStyle> styles = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
@@ -70,13 +70,13 @@ final class TextFormatParser {
             case "strikethrough" -> TextStyle.STRIKETHROUGH;
             case "spoiler" -> TextStyle.SPOILER;
             case "code" -> TextStyle.CODE;
-            default -> throw new ScenarioParseException(path + " has unsupported value: " + token);
+            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " has unsupported value: " + token);
         };
     }
 
     private static List<TextStyle> validate(List<TextStyle> styles, String path) {
         if (styles.contains(TextStyle.CODE) && styles.size() > 1) {
-            throw new ScenarioParseException(path + " code cannot be combined with other styles");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " code cannot be combined with other styles");
         }
         return List.copyOf(styles);
     }

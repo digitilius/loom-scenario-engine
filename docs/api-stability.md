@@ -50,6 +50,7 @@ a deprecation cycle, a `CHANGELOG.md` entry, and a migration note.
 | Blocking renderer | `render.ScenarioRenderer`, `render.ResumeDecision`, `render.ScriptExhaustedException` |
 | Input and validation | `input.InputParser`, `input.InputParserRegistry`, `input.ParseResult`, `validation.InputValidator`, `validation.InputValidatorRegistry`, `validation.InputValidationRules`, `validation.ValidationResult`, `validation.ValidationErrorKeys` |
 | Failures | `parse.ScenarioParseException`, `engine.ScenarioRuntimeException` |
+| Document diagnostics | `parse.DiagnosticCode`, `parse.DiagnosticSeverity`, `parse.ValidationIssue`, `parse.ValidationReport` |
 
 `CallBuilder`, `ReturnContext`, `@OnReturn`, `ContextKey`, `ContextScope`,
 and `ScopeView` are public and used by controllers on this branch. They are
@@ -93,6 +94,14 @@ ScenarioDefinition definition =
 The `source` label appears in every error message, so name the file,
 classpath location, or database row the document came from. A loader
 instance is not thread-safe; create one per load.
+
+`ScenarioYamlLoader.load` stays fail-fast and still returns a
+`ScenarioDefinition`. A document failure throws `ScenarioParseException`
+whose `getMessage()` is the historical phrase. The same exception also
+exposes `getCode()`, `getSource()`, `getPointer()`, `getHint()`, and
+`getIssue()`. `DiagnosticCode` names are the stable catalog. Collect-all
+reporting and the public `ScenarioDocuments` facade are later Phase 0
+steps; `ValidationReport` is the record those steps fill.
 
 `parse.ScenarioRegistry` is a stable bean to *read* — `find`, `require`,
 `requireRoot`, `definitions`, `getRootScenarioId`. Its mutating methods are

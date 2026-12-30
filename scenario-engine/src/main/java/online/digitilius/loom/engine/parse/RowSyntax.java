@@ -40,10 +40,10 @@ final class RowSyntax {
     static List<?> requireItems(Map<String, Object> rowMap, String rowPath) {
         YamlValues.rejectUnknownKey(rowMap, ROW_FIELDS, rowPath);
         if (!rowMap.containsKey("items")) {
-            throw new ScenarioParseException(rowPath + ".items is required");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, rowPath + ".items", rowPath + ".items is required");
         }
         if (!(rowMap.get("items") instanceof List<?> items)) {
-            throw new ScenarioParseException(rowPath + ".items must be a list");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, rowPath + ".items", rowPath + ".items must be a list");
         }
         return items;
     }

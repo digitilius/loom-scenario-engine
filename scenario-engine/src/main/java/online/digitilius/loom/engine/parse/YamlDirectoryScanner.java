@@ -62,7 +62,11 @@ final class YamlDirectoryScanner {
         try {
             reader.read(path);
         } catch (IOException ex) {
-            throw new ScenarioParseException(failurePrefix + path + ": " + ex.getMessage(), ex);
+            throw ScenarioParseException.of(
+                    DiagnosticCode.YAML_SYNTAX,
+                    path.toString(),
+                    failurePrefix + path + ": " + ex.getMessage(),
+                    ex);
         }
     }
 

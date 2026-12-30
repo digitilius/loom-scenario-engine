@@ -35,7 +35,7 @@ final class HeaderInheritParser {
             return false;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw new ScenarioParseException(path + " must be a mapping");
+            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(map, HEADER_FIELDS, path);

@@ -64,7 +64,7 @@ final class FragmentPlaceholders {
     static void rejectNestedFragments(Object node, String path) {
         if (node instanceof Map<?, ?> mapRaw) {
             if (mapRaw.containsKey("fragment")) {
-                throw new ScenarioParseException("Nested fragment references are not allowed at " + path);
+                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Nested fragment references are not allowed at " + path);
             }
             for (Map.Entry<?, ?> entry : mapRaw.entrySet()) {
                 rejectNestedFragments(entry.getValue(), path + "." + entry.getKey());
@@ -84,10 +84,10 @@ final class FragmentPlaceholders {
             while (matcher.find()) {
                 String name = matcher.group(1);
                 if (name == null || name.isBlank()) {
-                    throw new ScenarioParseException("Empty fragment placeholder ${}");
+                    throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, "", "Empty fragment placeholder ${}");
                 }
                 if (name.indexOf('{') >= 0 || name.indexOf('}') >= 0) {
-                    throw new ScenarioParseException("Invalid fragment placeholder: ${" + name + "}");
+                    throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, "", "Invalid fragment placeholder: ${" + name + "}");
                 }
                 names.add(name);
             }
@@ -113,7 +113,7 @@ final class FragmentPlaceholders {
         while (matcher.find()) {
             String name = matcher.group(1);
             if (name == null || name.isBlank() || !arguments.containsKey(name)) {
-                throw new ScenarioParseException("Unresolved fragment placeholder ${" + name + "} at " + path);
+                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Unresolved fragment placeholder ${" + name + "} at " + path);
             }
             out.append(text, last, matcher.start());
             out.append(arguments.get(name));
@@ -122,7 +122,7 @@ final class FragmentPlaceholders {
         out.append(text, last, text.length());
         String result = out.toString();
         if (result.contains("${")) {
-            throw new ScenarioParseException("Unresolved fragment placeholder remaining at " + path + ": " + result);
+            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Unresolved fragment placeholder remaining at " + path + ": " + result);
         }
         return result;
     }

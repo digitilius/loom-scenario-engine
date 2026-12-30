@@ -36,7 +36,7 @@ public final class FragmentDirectoryLoader {
 
     public void loadInto(FragmentRegistry registry, Path directory) throws IOException {
         if (!Files.isDirectory(directory)) {
-            throw new ScenarioParseException("Fragments directory not found: " + directory);
+            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, "", "Fragments directory not found: " + directory);
         }
         YamlDirectoryScanner.readEach(
                 directory,

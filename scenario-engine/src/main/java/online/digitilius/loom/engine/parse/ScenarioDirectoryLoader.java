@@ -42,7 +42,7 @@ public final class ScenarioDirectoryLoader {
 
     public void loadInto(ScenarioRegistry registry, Path directory, Path fragmentsDirectory) throws IOException {
         if (!Files.isDirectory(directory)) {
-            throw new ScenarioParseException("Scenarios directory not found: " + directory);
+            throw ScenarioParseException.of(DiagnosticCode.YAML_SYNTAX, "", "Scenarios directory not found: " + directory);
         }
         FragmentRegistry fragmentRegistry = new FragmentRegistry();
         fragmentDirectoryLoader.loadIntoIfPresent(fragmentRegistry, fragmentsDirectory);
