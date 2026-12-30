@@ -24,6 +24,7 @@ import online.digitilius.loom.engine.model.ScenarioDefinition;
 import online.digitilius.loom.engine.model.ScenarioInputDefinition;
 import online.digitilius.loom.engine.model.ScenarioInputType;
 import online.digitilius.loom.engine.model.ScenarioStep;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 
@@ -60,7 +61,9 @@ final class ChoiceSourceValidator {
             }
             ChoiceSourceSpec source = input.source();
             if (source == null) {
-                throw new ScenarioParseException(
+                throw sourceError(
+                        definition.id(),
+                        entry.getKey(),
                         "Choice input requires source in scenario=" + definition.id() + " step=" + entry.getKey());
             }
             validateSource(source, definition.id(), entry.getKey(), choiceRegistry);
@@ -75,7 +78,9 @@ final class ChoiceSourceValidator {
     ) {
         if (source instanceof ChoiceSourceSpec.ProviderId provider) {
             if (!choiceRegistry.contains(provider.id())) {
-                throw new ScenarioParseException(
+                throw sourceError(
+                        scenarioId,
+                        stepId,
                         "Choice provider not found: source=" + provider.id()
                                 + " scenario=" + scenarioId
                                 + " step=" + stepId);
@@ -83,14 +88,20 @@ final class ChoiceSourceValidator {
             return;
         }
         if (source instanceof ChoiceSourceSpec.EnumSource enumSource) {
-            EnumChoiceSources.validate(enumSource);
+            try {
+                EnumChoiceSources.validate(enumSource);
+            } catch (ScenarioParseException ex) {
+                throw sourceError(scenarioId, stepId, ex.getMessage());
+            }
             return;
         }
         if (source instanceof ChoiceSourceSpec.StaticOptions staticOptions) {
             validateStaticOptions(staticOptions, scenarioId, stepId);
             return;
         }
-        throw new ScenarioParseException(
+        throw sourceError(
+                scenarioId,
+                stepId,
                 "Unsupported choice source in scenario=" + scenarioId + " step=" + stepId);
     }
 
@@ -100,21 +111,35 @@ final class ChoiceSourceValidator {
             String stepId
     ) {
         if (staticOptions.options().isEmpty()) {
-            throw new ScenarioParseException(
+            throw sourceError(
+                    scenarioId,
+                    stepId,
                     "Choice options must not be empty in scenario=" + scenarioId + " step=" + stepId);
         }
         Set<String> seen = new HashSet<>();
         for (ChoiceOption option : staticOptions.options()) {
             if (option.value() == null || option.value().isBlank()) {
-                throw new ScenarioParseException(
+                throw sourceError(
+                        scenarioId,
+                        stepId,
                         "Choice option value must not be blank in scenario=" + scenarioId + " step=" + stepId);
             }
             if (!seen.add(option.value())) {
-                throw new ScenarioParseException(
+                throw sourceError(
+                        scenarioId,
+                        stepId,
                         "Duplicate choice option value " + option.value()
                                 + " in scenario=" + scenarioId
                                 + " step=" + stepId);
             }
         }
+    }
+
+    private static ScenarioParseException sourceError(String scenarioId, String stepId, String message) {
+        return BootstrapDiagnostics.exception(
+                DiagnosticCode.BIND_SOURCE,
+                scenarioId,
+                "steps." + stepId + ".input.source",
+                message);
     }
 }

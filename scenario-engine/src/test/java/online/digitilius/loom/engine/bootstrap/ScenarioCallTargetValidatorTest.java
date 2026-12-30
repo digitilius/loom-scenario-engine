@@ -28,6 +28,11 @@ import online.digitilius.loom.engine.model.ScenarioDefinition;
 import online.digitilius.loom.engine.model.ScenarioInputDefinition;
 import online.digitilius.loom.engine.model.ScenarioInputType;
 import online.digitilius.loom.engine.model.ScenarioStep;
+import online.digitilius.loom.engine.model.action.CallScenarioAction;
+import online.digitilius.loom.engine.model.dsl.ResolvableText;
+import online.digitilius.loom.engine.model.dsl.ScenarioButtonItem;
+import online.digitilius.loom.engine.model.dsl.ScenarioRow;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.registry.ScenarioControllerRegistry;
@@ -118,6 +123,8 @@ class ScenarioCallTargetValidatorTest {
         assertTrue(ex.getMessage().contains("scenario=parent"), ex.getMessage());
         assertTrue(ex.getMessage().contains("step=main"), ex.getMessage());
         assertTrue(ex.getMessage().contains("path=steps.main.input.details"), ex.getMessage());
+        assertEquals(DiagnosticCode.REF_SCENARIO, ex.getCode());
+        assertEquals("/steps/main/input/details", ex.getPointer());
     }
 
     @Test
@@ -152,6 +159,41 @@ class ScenarioCallTargetValidatorTest {
         assertTrue(ex.getMessage().contains("scenario=parent"), ex.getMessage());
         assertTrue(ex.getMessage().contains("step=main"), ex.getMessage());
         assertTrue(ex.getMessage().contains("path=steps.main.call.id"), ex.getMessage());
+        assertEquals(DiagnosticCode.REF_SCENARIO, ex.getCode());
+        assertEquals("/steps/main/call/id", ex.getPointer());
+    }
+
+    @Test
+    void rejectsAScenarioActionThatNamesAMissingScenario() {
+        ScenarioRegistry registry = new ScenarioRegistry();
+        registry.register(scenarioAction("parent", "missing-target"));
+
+        ScenarioParseException ex = assertThrows(
+                ScenarioParseException.class,
+                () -> ScenarioCallTargetValidator.validateRegistered(registry));
+        assertTrue(ex.getMessage().contains("Scenario action references unknown scenario: missing-target"),
+                ex.getMessage());
+        assertTrue(ex.getMessage().contains("scenario=parent"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("step=main"), ex.getMessage());
+        assertEquals(DiagnosticCode.REF_SCENARIO, ex.getCode());
+        assertEquals("/steps/main/actions/0/row/0/button/action/id", ex.getPointer());
+    }
+
+    @Test
+    void acceptsAScenarioActionThatNamesARegisteredScenario() {
+        ScenarioRegistry registry = new ScenarioRegistry();
+        registry.register(plain("child"));
+        registry.register(scenarioAction("parent", "child"));
+
+        assertDoesNotThrow(() -> ScenarioCallTargetValidator.validateRegistered(registry));
+    }
+
+    @Test
+    void acceptsAScenarioActionThatNamesTheScenarioItself() {
+        ScenarioDefinition loop = scenarioAction("loop", "loop");
+
+        assertDoesNotThrow(
+                () -> ScenarioCallTargetValidator.validateDefinition(new ScenarioRegistry(), loop));
     }
 
     @Test
@@ -267,6 +309,40 @@ class ScenarioCallTargetValidatorTest {
             assertTrue(ex.getMessage().contains("step=main"), ex.getMessage());
             assertTrue(ex.getMessage().contains("path=steps.main.call.id"), ex.getMessage());
             assertTrue(registry.find("caller").isEmpty());
+            assertEquals(DiagnosticCode.REF_SCENARIO, ex.getCode());
+            assertEquals("/steps/main/call/id", ex.getPointer());
+        }
+    }
+
+    @Test
+    void refusesAHotDeployWhoseScenarioActionIdIsNotRegistered() {
+        try (AnnotationConfigApplicationContext context = createContext(TestHomeScenarioController.class)) {
+            context.getBean(ScenarioBootstrap.class).bootstrap();
+            ScenarioHotDeployer deployer = context.getBean(ScenarioHotDeployer.class);
+            ScenarioRegistry registry = context.getBean(ScenarioRegistry.class);
+
+            ScenarioParseException ex = assertThrows(
+                    ScenarioParseException.class, () -> deployer.deployYaml("""
+                            id: caller
+                            start: main
+                            steps:
+                              main:
+                                body:
+                                  - row:
+                                      - text: "Caller"
+                                actions:
+                                  - row:
+                                      - button:
+                                          text: "Open"
+                                          action:
+                                            type: scenario
+                                            id: missing-target
+                            """));
+            assertEquals(DiagnosticCode.REF_SCENARIO, ex.getCode());
+            assertEquals("/steps/main/actions/0/row/0/button/action/id", ex.getPointer());
+            assertTrue(ex.getMessage().contains("Scenario action references unknown scenario: missing-target"),
+                    ex.getMessage());
+            assertTrue(registry.find("caller").isEmpty());
         }
     }
 
@@ -335,6 +411,13 @@ class ScenarioCallTargetValidatorTest {
     private static ScenarioDefinition plain(String scenarioId) {
         return new ScenarioDefinition(scenarioId, "main", false, Map.of(
                 "main", new ScenarioStep(List.of(), List.of(), null)));
+    }
+
+    private static ScenarioDefinition scenarioAction(String scenarioId, String targetId) {
+        ScenarioButtonItem button = new ScenarioButtonItem(
+                ResolvableText.literal("Open"), new CallScenarioAction(targetId));
+        return new ScenarioDefinition(scenarioId, "main", false, Map.of(
+                "main", new ScenarioStep(List.of(), List.of(new ScenarioRow(List.of(button))), null)));
     }
 
     private static AnnotationConfigApplicationContext createContext(Class<?>... beans) {

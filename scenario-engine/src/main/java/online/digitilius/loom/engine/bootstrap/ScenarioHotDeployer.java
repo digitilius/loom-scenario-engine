@@ -25,6 +25,7 @@ import online.digitilius.loom.engine.fragment.FragmentRegistry;
 import online.digitilius.loom.engine.load.ScenarioLoadMethod;
 import online.digitilius.loom.engine.load.ScenarioLoadRegistry;
 import online.digitilius.loom.engine.model.ScenarioDefinition;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.parse.ScenarioYamlLoader;
@@ -204,7 +205,10 @@ public class ScenarioHotDeployer {
         for (Map.Entry<String, ScenarioLoadMethod> entry : scanned.entrySet()) {
             ScenarioLoadMethod previous = existing.get(entry.getKey());
             if (previous != null && !sameUserClass(previous.bean(), entry.getValue().bean())) {
-                throw new ScenarioParseException("Duplicate @ScenarioLoad name: " + entry.getKey());
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_LOAD,
+                        entry.getKey(),
+                        "Duplicate @ScenarioLoad name: " + entry.getKey());
             }
             next.put(entry.getKey(), entry.getValue());
         }

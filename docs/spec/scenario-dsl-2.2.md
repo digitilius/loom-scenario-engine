@@ -896,7 +896,7 @@ The following MUST fail before a definition is published (startup or hot deploy)
 | Commit handler without exactly one value parameter of the type in §13.5.2 | `Commit handler <class>#<method> must declare exactly one value parameter of type <expected> for input type <type>: scenario=<s> step=<st>` |
 | Value-parameter action referenced by `invoke` | `Invoke action <name> references value-parameter handler <class>#<method>: scenario=<s> step=<st>` |
 | `call.id` not registered (after all contributors are registered) | load error |
-| `scenario` action `id` not registered (after all contributors are registered) | load error (planned; today only `call` and `details` targets are checked at bootstrap) |
+| `scenario` action `id` not registered (after all contributors are registered) | load error |
 | A row or button declares both `visible` and `visibleWhen` (§7.2.2) | `<path> declares both visible and visibleWhen; use one of them` |
 | Two `ContextKey` declarations of one name with a different scope or type (§14.5) | `Context key <name> declared with conflicting scope or type: <a>, <b>` |
 | Model validation of programmatic definitions (blank id/start, dangling `start`/`next`/`goto`, toast placeholder limits, misplaced `button`/`poll`/`quiz`, `next` with `details`) | load error |

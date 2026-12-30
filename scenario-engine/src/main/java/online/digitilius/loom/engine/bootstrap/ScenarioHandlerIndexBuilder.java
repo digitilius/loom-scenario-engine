@@ -22,6 +22,7 @@ import online.digitilius.loom.engine.annotation.OnReturn;
 import online.digitilius.loom.engine.annotation.OnStepEnter;
 import online.digitilius.loom.engine.annotation.OnStepExit;
 import online.digitilius.loom.engine.controller.HandlerMethodSupport;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.registry.ScenarioHandlerMethod;
 import online.digitilius.loom.engine.registry.ScenarioHandlerRegistry;
@@ -200,19 +201,28 @@ public final class ScenarioHandlerIndexBuilder {
         switch (kind) {
             case ENTER -> {
                 if (registry.findStepEnterExact(scenarioId, key).isPresent()) {
-                    throw new ScenarioParseException("Duplicate @OnStepEnter for scenario " + scenarioId + " step " + key);
+                    throw BootstrapDiagnostics.exception(
+                            DiagnosticCode.BIND_STEP_HANDLER,
+                            scenarioId,
+                            "Duplicate @OnStepEnter for scenario " + scenarioId + " step " + key);
                 }
                 registry.registerStepEnter(scenarioId, key, handler);
             }
             case EXIT -> {
                 if (registry.findStepExitExact(scenarioId, key).isPresent()) {
-                    throw new ScenarioParseException("Duplicate @OnStepExit for scenario " + scenarioId + " step " + key);
+                    throw BootstrapDiagnostics.exception(
+                            DiagnosticCode.BIND_STEP_HANDLER,
+                            scenarioId,
+                            "Duplicate @OnStepExit for scenario " + scenarioId + " step " + key);
                 }
                 registry.registerStepExit(scenarioId, key, handler);
             }
             case ACTION -> {
                 if (registry.findActionExact(scenarioId, key).isPresent()) {
-                    throw new ScenarioParseException("Duplicate @Action for scenario " + scenarioId + " action " + key);
+                    throw BootstrapDiagnostics.exception(
+                            DiagnosticCode.BIND_COMMIT,
+                            scenarioId,
+                            "Duplicate @Action for scenario " + scenarioId + " action " + key);
                 }
                 registry.registerAction(scenarioId, key, handler);
             }
@@ -229,7 +239,9 @@ public final class ScenarioHandlerIndexBuilder {
         int split = key.indexOf('\u0001');
         String step = split < 0 ? key : key.substring(0, split);
         String from = split < 0 ? "" : key.substring(split + 1);
-        return new ScenarioParseException(
+        return BootstrapDiagnostics.exception(
+                DiagnosticCode.BIND_STEP_HANDLER,
+                scenarioId,
                 "Duplicate @OnReturn for scenario " + scenarioId + " step " + step + " from " + from);
     }
 

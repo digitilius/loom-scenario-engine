@@ -16,7 +16,7 @@
 
 package online.digitilius.loom.engine.bootstrap;
 
-import online.digitilius.loom.engine.parse.ScenarioParseException;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 
@@ -33,11 +33,15 @@ class ScenarioDescriptorResolver {
 
     InputStream openDescriptor(String descriptorPath) throws IOException {
         if (descriptorPath == null || descriptorPath.isBlank()) {
-            throw new ScenarioParseException("@ScenarioDescriptor path must not be blank");
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_CONTROLLER, "", "@ScenarioDescriptor path must not be blank");
         }
         Resource resource = resourceLoader.getResource(descriptorPath);
         if (!resource.exists()) {
-            throw new ScenarioParseException("Scenario descriptor not found: " + descriptorPath);
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_CONTROLLER,
+                    descriptorPath,
+                    "Scenario descriptor not found: " + descriptorPath);
         }
         return resource.getInputStream();
     }

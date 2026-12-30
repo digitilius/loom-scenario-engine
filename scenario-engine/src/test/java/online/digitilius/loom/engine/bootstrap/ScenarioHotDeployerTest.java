@@ -28,6 +28,7 @@ import online.digitilius.loom.engine.hotdeploy.BrokenShelfController;
 import online.digitilius.loom.engine.hotdeploy.ShelfController;
 import online.digitilius.loom.engine.hotdeploy.ShelfPojo;
 import online.digitilius.loom.engine.load.LoaderContext;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.fragment.FragmentRegistry;
 import online.digitilius.loom.engine.load.ScenarioLoadRegistry;
@@ -207,6 +208,8 @@ class ScenarioHotDeployerTest {
 
             assertTrue(ex.getMessage().contains("Load not found: name=missing"), ex.getMessage());
             assertTrue(ex.getMessage().contains("scenario=challenge-x"), ex.getMessage());
+            assertEquals(DiagnosticCode.BIND_LOAD, ex.getCode());
+            assertEquals("/steps/main/load", ex.getPointer());
             assertSame(published, context.getBean(ScenarioRegistry.class).require("challenge-x"));
         }
     }

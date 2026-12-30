@@ -16,6 +16,7 @@
 
 package online.digitilius.loom.engine.context;
 
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -186,15 +187,20 @@ public class ContextKeyRegistry {
                     found.add(key);
                 }
             } catch (IllegalAccessException ex) {
-                throw new ScenarioParseException(
-                        "Cannot read ContextKey " + type.getName() + "." + field.getName(), ex);
+                throw ScenarioParseException.of(
+                        DiagnosticCode.BIND_CONTEXT_KEY,
+                        type.getName(),
+                        "Cannot read ContextKey " + type.getName() + "." + field.getName(),
+                        ex);
             }
         }
     }
 
     private static void rejectIfConflict(ContextKey<?> existing, ContextKey<?> key) {
         if (!existing.scope().equals(key.scope()) || !existing.type().equals(key.type())) {
-            throw new ScenarioParseException(
+            throw ScenarioParseException.of(
+                    DiagnosticCode.BIND_CONTEXT_KEY,
+                    key.name(),
                     "Context key '" + key.name() + "' declared as " + existing.scope() + "/"
                             + existing.type().getName() + " and " + key.scope() + "/" + key.type().getName());
         }

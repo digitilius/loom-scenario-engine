@@ -23,6 +23,7 @@ import online.digitilius.loom.engine.context.ScenarioContext;
 import online.digitilius.loom.engine.engine.ScenarioAdapterContext;
 import online.digitilius.loom.engine.engine.ScenarioRuntimeException;
 import online.digitilius.loom.engine.model.ActionInvocation;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 
 import java.lang.reflect.Method;
@@ -64,41 +65,34 @@ public final class HandlerMethodSupport {
         for (Class<?> type : method.getParameterTypes()) {
             if (isInjectable(type)) {
                 if (!seen.add(type)) {
-                    throw new ScenarioParseException("Handler " + format(method)
-                            + " declares duplicate parameter type " + type.getSimpleName());
+                    throw handlerError(method, " declares duplicate parameter type " + type.getSimpleName());
                 }
                 if (type == ActionInvocation.class && !action) {
-                    throw new ScenarioParseException("Handler " + format(method)
-                            + " declares parameter type ActionInvocation without @Action;"
+                    throw handlerError(method, " declares parameter type ActionInvocation without @Action;"
                             + " step enter and exit handlers never receive an action");
                 }
                 if (type == ReturnContext.class && !method.isAnnotationPresent(OnReturn.class)) {
-                    throw new ScenarioParseException("Handler " + format(method)
-                            + " declares parameter type ReturnContext without @OnReturn");
+                    throw handlerError(method, " declares parameter type ReturnContext without @OnReturn");
                 }
                 continue;
             }
             if (!action) {
-                throw new ScenarioParseException("Handler " + format(method)
-                        + " declares value parameter type " + type.getName()
+                throw handlerError(method, " declares value parameter type " + type.getName()
                         + "; value parameters are allowed only on @Action methods");
             }
             if (type.isPrimitive()) {
-                throw new ScenarioParseException("Handler " + format(method)
-                        + " has unsupported value parameter type " + type.getName()
+                throw handlerError(method, " has unsupported value parameter type " + type.getName()
                         + "; use wrapper types such as Long or Boolean");
             }
             if (!isAllowedValueParameterType(type)) {
-                throw new ScenarioParseException("Handler " + format(method)
-                        + " has unsupported parameter type " + type.getName()
+                throw handlerError(method, " has unsupported parameter type " + type.getName()
                         + "; allowed: ControllerContext, ScenarioContext, ActionInvocation, "
                         + "ScenarioAdapterContext, ReturnContext, and at most one of String, Long,"
                         + " LocalDate, LocalTime, LocalDateTime, Boolean, or an enum");
             }
             valueParams++;
             if (valueParams > 1) {
-                throw new ScenarioParseException("Handler " + format(method)
-                        + " declares more than one value parameter;"
+                throw handlerError(method, " declares more than one value parameter;"
                         + " commit handlers accept at most one");
             }
         }
@@ -106,9 +100,13 @@ public final class HandlerMethodSupport {
         if (returnType != ControllerResult.class
                 && returnType != CallBuilder.class
                 && returnType != void.class) {
-            throw new ScenarioParseException("Handler " + format(method)
-                    + " must return ControllerResult, CallBuilder, or void");
+            throw handlerError(method, " must return ControllerResult, CallBuilder, or void");
         }
+    }
+
+    private static ScenarioParseException handlerError(Method method, String detail) {
+        String message = "Handler " + format(method) + detail;
+        return ScenarioParseException.of(DiagnosticCode.BIND_COMMIT, format(method), message);
     }
 
     public static Optional<Class<?>> valueParameterType(Method method) {

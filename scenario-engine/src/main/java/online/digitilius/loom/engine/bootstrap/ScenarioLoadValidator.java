@@ -20,7 +20,7 @@ import online.digitilius.loom.engine.load.ScenarioLoadRegistry;
 import online.digitilius.loom.engine.model.ScenarioDefinition;
 import online.digitilius.loom.engine.model.ScenarioLoadSpec;
 import online.digitilius.loom.engine.model.ScenarioStep;
-import online.digitilius.loom.engine.parse.ScenarioParseException;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 
 import java.util.Map;
@@ -44,7 +44,10 @@ final class ScenarioLoadValidator {
                 continue;
             }
             if (!loaderKnown.test(load.name())) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_LOAD,
+                        definition.id(),
+                        "steps." + entry.getKey() + ".load",
                         "Load not found: name=" + load.name()
                                 + " scenario=" + definition.id()
                                 + " step=" + entry.getKey());

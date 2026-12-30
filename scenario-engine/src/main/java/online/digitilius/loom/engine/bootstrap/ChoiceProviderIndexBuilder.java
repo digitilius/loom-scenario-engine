@@ -19,6 +19,7 @@ package online.digitilius.loom.engine.bootstrap;
 import online.digitilius.loom.engine.annotation.ChoiceSource;
 import online.digitilius.loom.engine.choice.ChoiceProvider;
 import online.digitilius.loom.engine.choice.ChoiceProviderRegistry;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import org.springframework.context.ApplicationContext;
 
@@ -36,20 +37,26 @@ final class ChoiceProviderIndexBuilder {
         Map<String, Object> beans = applicationContext.getBeansWithAnnotation(ChoiceSource.class);
         for (Object bean : beans.values()) {
             if (!(bean instanceof ChoiceProvider provider)) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_SOURCE,
+                        bean.getClass().getName(),
                         "Bean annotated with @ChoiceSource must implement ChoiceProvider: " + bean.getClass().getName());
             }
             ChoiceSource annotation = bean.getClass().getAnnotation(ChoiceSource.class);
             String source = annotation.value();
             if (source == null || source.isBlank()) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_SOURCE,
+                        bean.getClass().getName(),
                         "@ChoiceSource value must not be blank on " + bean.getClass().getName());
             }
             if (!globalSourceNames.add(source)) {
-                throw new ScenarioParseException("Duplicate @ChoiceSource name: " + source);
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_SOURCE, source, "Duplicate @ChoiceSource name: " + source);
             }
             if (registry.contains(source)) {
-                throw new ScenarioParseException("Duplicate @ChoiceSource registration: " + source);
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_SOURCE, source, "Duplicate @ChoiceSource registration: " + source);
             }
             registry.register(source, provider);
         }

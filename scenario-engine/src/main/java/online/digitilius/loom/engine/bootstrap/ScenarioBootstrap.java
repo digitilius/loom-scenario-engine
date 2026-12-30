@@ -22,6 +22,7 @@ import online.digitilius.loom.engine.context.ContextKeyRegistry;
 import online.digitilius.loom.engine.annotation.ScenarioDescriptor;
 import online.digitilius.loom.engine.fragment.FragmentRegistry;
 import online.digitilius.loom.engine.model.ScenarioDefinition;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.parse.ScenarioYamlLoader;
@@ -147,13 +148,17 @@ public class ScenarioBootstrap implements SmartInitializingSingleton {
             }
 
             if (descriptorAnnotation == null) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_CONTROLLER,
+                        controllerType.getName(),
                         "Missing @ScenarioDescriptor on controller " + controllerType.getName());
             }
 
             String controllerId = controllerAnnotation == null ? "" : controllerAnnotation.id();
             if (controllerId.isBlank()) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_CONTROLLER,
+                        controllerType.getName(),
                         "@ScenarioController id must not be blank on " + controllerType.getName());
             }
 
@@ -161,7 +166,10 @@ public class ScenarioBootstrap implements SmartInitializingSingleton {
             ScenarioDefinition definition = loadDefinition(descriptorResolver, descriptorPath, controllerType.getName());
 
             if (!controllerId.equals(definition.id())) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_CONTROLLER,
+                        descriptorPath,
+                        "id",
                         "Scenario id mismatch for " + controllerType.getName()
                                 + ": controller id='" + controllerId + "', yaml id='" + definition.id() + "'");
             }
@@ -171,7 +179,10 @@ public class ScenarioBootstrap implements SmartInitializingSingleton {
         }
 
         if (genericControllers.size() > 1) {
-            throw new ScenarioParseException("Only one @ScenarioController(generic = true) is allowed");
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_CONTROLLER,
+                    "",
+                    "Only one @ScenarioController(generic = true) is allowed");
         }
         for (Object genericController : genericControllers) {
             controllerRegistry.register(ScenarioControllerRegistry.GENERIC_SCENARIO_ID, genericController);
@@ -287,11 +298,12 @@ public class ScenarioBootstrap implements SmartInitializingSingleton {
                                               String descriptorPath,
                                               String controllerName) {
         try (InputStream input = resolver.openDescriptor(descriptorPath)) {
-            return yamlLoader.load(input);
+            return yamlLoader.load(input, descriptorPath);
         } catch (IOException ex) {
             throw new ScenarioParseException(
                     "Failed to load scenario descriptor for " + controllerName + " at " + descriptorPath + ": "
-                            + ex.getMessage());
+                            + ex.getMessage(),
+                    ex);
         }
     }
 
