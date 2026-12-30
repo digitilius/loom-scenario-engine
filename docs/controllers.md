@@ -143,19 +143,11 @@ return ControllerResult.gotoStep("summary")
         .setSession("audit.actor", actorId);
 ```
 
-### Legacy patch API (`withLocal` / `withGlobal`)
+Scoped writes on `FAIL` are ignored. For `CALL`, seed the child scenario scope with
+`CallBuilder.with(...)` / `toResult()`; scoped writes on the result (`setSession`,
+`setScenario`, `setStep`, …) apply to the parent frame before the child is pushed.
 
-`ControllerResult.withLocal` / `withGlobal` (and the `*With*Patch` helpers) are
-**deprecated** (`@Deprecated(forRemoval = false)`).
-They remain supported for existing hosts; behaviour is unchanged.
-Prefer `setScenario`, `setSession`, and `setStep`. Removal is tracked separately.
-
-Scoped writes on `FAIL` are ignored. For `CALL`, seed the child with
-`CallBuilder.with(...)` / `toResult()`. Legacy local patches on `CALL` still
-work but log a warning.
-
-For other successful kinds, scoped writes apply through the transition
-algorithm; legacy patches still merge into the result as before.
+For other successful kinds, scoped writes apply through the transition algorithm.
 
 An exception thrown by a handler becomes a `FAIL`. The user-visible
 `error.message` is the resolved text of `scenario.handler.failed`

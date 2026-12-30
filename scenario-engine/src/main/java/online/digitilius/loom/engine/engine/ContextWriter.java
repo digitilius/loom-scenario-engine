@@ -49,16 +49,7 @@ final class ContextWriter {
     }
 
     List<ContextMutation> expand(ControllerResult result) {
-        List<ContextMutation> mutations = new ArrayList<>();
-        if (result.globalPatch() != null) {
-            result.globalPatch().forEach((key, value) -> mutations.add(
-                    ContextMutation.put(ContextScope.SESSION, key, value)));
-        }
-        if (result.localPatch() != null) {
-            result.localPatch().forEach((key, value) -> mutations.add(localMutation(key, value)));
-        }
-        mutations.addAll(result.mutations());
-        return mutations;
+        return new ArrayList<>(result.mutations());
     }
 
     /**
@@ -234,10 +225,4 @@ final class ContextWriter {
         }
     }
 
-    private static ContextMutation localMutation(String key, Object value) {
-        if (key != null && key.startsWith(ControllerResult.VISIBILITY_PREFIX)) {
-            return ContextMutation.put(ContextScope.STEP, key, value);
-        }
-        return ContextMutation.put(ContextScope.SCENARIO, key, value);
-    }
 }

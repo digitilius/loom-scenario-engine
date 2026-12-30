@@ -29,39 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SuppressWarnings("deprecation")
 class ControllerResultTest {
-
-    @Test
-    void gotoStepWithGlobalPatchSetsKindTargetAndGlobalPatch() {
-        Map<String, Object> globalPatch = Map.of("invite.role", "CHILD");
-        ControllerResult result = ControllerResult.gotoStepWithGlobalPatch("confirm", globalPatch);
-
-        assertEquals(ControllerResult.Kind.GOTO, result.kind());
-        assertEquals("confirm", result.target());
-        assertEquals(globalPatch, result.globalPatch());
-        assertEquals(Map.of(), result.localPatch());
-    }
-
-    @Test
-    void gotoStepWithLocalPatchSetsKindTargetAndLocalPatch() {
-        Map<String, Object> localPatch = Map.of("invite.link", "https://example.com");
-        ControllerResult result = ControllerResult.gotoStepWithLocalPatch("created", localPatch);
-
-        assertEquals(ControllerResult.Kind.GOTO, result.kind());
-        assertEquals("created", result.target());
-        assertEquals(Map.of(), result.globalPatch());
-        assertEquals(localPatch, result.localPatch());
-    }
-
-    @Test
-    void stayWithLocalPatchSetsLocalPatch() {
-        Map<String, Object> localPatch = Map.of("onboarding.errorBanner", "");
-        ControllerResult result = ControllerResult.stayWithLocalPatch(localPatch);
-
-        assertEquals(ControllerResult.Kind.STAY, result.kind());
-        assertEquals(localPatch, result.localPatch());
-    }
 
     @Test
     void exitSetsExitKind() {
@@ -69,67 +37,6 @@ class ControllerResultTest {
 
         assertEquals(ControllerResult.Kind.EXIT, result.kind());
         assertEquals(Map.of(), result.completeData());
-    }
-
-    @Test
-    void completeWithGlobalPatchSetsGlobalPatch() {
-        Map<String, Object> globalPatch = Map.of("onboarding.followUp", "invite-member");
-        ControllerResult result = ControllerResult.completeWithGlobalPatch(globalPatch);
-
-        assertEquals(ControllerResult.Kind.COMPLETE, result.kind());
-        assertEquals(globalPatch, result.globalPatch());
-    }
-
-    @Test
-    void withGlobalPatchMergesOntoBase() {
-        ControllerResult result = ControllerResult.withGlobalPatch(
-                ControllerResult.stayWithLocalPatch(Map.of("local", "1")),
-                Map.of("global", "2"));
-
-        assertEquals(Map.of("global", "2"), result.globalPatch());
-        assertEquals(Map.of("local", "1"), result.localPatch());
-    }
-
-    @Test
-    void withLocalPatchMergesOntoBase() {
-        ControllerResult result = ControllerResult.withLocalPatch(
-                ControllerResult.withGlobalPatch(ControllerResult.stay(), Map.of("global", "1")),
-                Map.of("local", "2"));
-
-        assertEquals(Map.of("global", "1"), result.globalPatch());
-        assertEquals(Map.of("local", "2"), result.localPatch());
-    }
-
-    @Test
-    void fluentWithLocalAndGlobalChainOntoGoto() {
-        ControllerResult result = ControllerResult.gotoStep("created")
-                .withLocal("invite.link", "https://example.com")
-                .withGlobal("invite.role", "CHILD");
-
-        assertEquals(ControllerResult.Kind.GOTO, result.kind());
-        assertEquals("created", result.target());
-        assertEquals(Map.of("invite.link", "https://example.com"), result.localPatch());
-        assertEquals(Map.of("invite.role", "CHILD"), result.globalPatch());
-    }
-
-    @Test
-    void fluentWithLocalMergesRepeatedCalls() {
-        ControllerResult result = ControllerResult.stay()
-                .withLocal("a", "1")
-                .withLocal(Map.of("b", "2"));
-
-        assertEquals(Map.of("a", "1", "b", "2"), result.localPatch());
-    }
-
-    @Test
-    void fluentPatchesAreIgnoredOnFail() {
-        ControllerResult result = ControllerResult.fail("nope")
-                .withLocal("local", "1")
-                .withGlobal("global", "2");
-
-        assertEquals(ControllerResult.Kind.FAIL, result.kind());
-        assertEquals(Map.of(), result.localPatch());
-        assertEquals(Map.of(), result.globalPatch());
     }
 
     @Test
@@ -164,6 +71,38 @@ class ControllerResultTest {
 
         assertEquals(3, result.mutations().size());
         assertEquals("task.title", result.mutations().get(0).key());
+    }
+
+    @Test
+    void scopedSetsChainOntoGoto() {
+        ControllerResult result = ControllerResult.gotoStep("created")
+                .setScenario("invite.link", "https://example.com")
+                .setSession("invite.role", "CHILD");
+
+        assertEquals(ControllerResult.Kind.GOTO, result.kind());
+        assertEquals("created", result.target());
+        assertEquals(2, result.mutations().size());
+    }
+
+    @Test
+    void setScenarioMergesRepeatedCalls() {
+        ControllerResult result = ControllerResult.stay()
+                .setScenario("a", "1")
+                .setScenario(Map.of("b", "2"));
+
+        assertEquals(2, result.mutations().size());
+        assertEquals("a", result.mutations().get(0).key());
+        assertEquals("b", result.mutations().get(1).key());
+    }
+
+    @Test
+    void scopedWritesAreIgnoredOnFail() {
+        ControllerResult result = ControllerResult.fail("nope")
+                .setScenario("local", "1")
+                .setSession("global", "2");
+
+        assertEquals(ControllerResult.Kind.FAIL, result.kind());
+        assertTrue(result.mutations().isEmpty());
     }
 
     @Test
@@ -229,8 +168,6 @@ class ControllerResultTest {
         assertSame(fail, fail.setScenario("k", null));
         assertSame(fail, fail.setSession("k", null));
         assertSame(fail, fail.unset(null));
-        assertSame(fail, fail.withGlobal("k", null));
-        assertSame(fail, fail.withLocal("k", null));
         Map<String, Object> bad = new java.util.LinkedHashMap<>();
         bad.put("k", null);
         assertSame(fail, fail.set(bad));
@@ -253,7 +190,6 @@ class ControllerResultTest {
         assertThrows(IllegalArgumentException.class, () -> ControllerResult.stay().setSession(nullValue));
         assertThrows(IllegalArgumentException.class, () -> ControllerResult.complete(nullValue));
         assertThrows(IllegalArgumentException.class,
-                () -> ControllerResult.stay().withLocal("k", null));
-        assertThrows(IllegalArgumentException.class, () -> ControllerResult.stay().withGlobal(nullValue));
+                () -> ControllerResult.stay().setSession("k", null));
     }
 }

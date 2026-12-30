@@ -44,7 +44,7 @@ class ScenarioControllerDispatcherTest {
         ControllerResult enter = dispatcher.onStepEnter(ScenarioControllerDispatcher.immutableContext(
                 "home", "main", Map.of(), Map.of(), null));
         assertEquals(ControllerResult.Kind.STAY, enter.kind());
-        assertEquals(Map.of(), enter.localPatch());
+        assertTrue(enter.mutations().isEmpty());
 
         ControllerResult save = dispatcher.onAction(
                 new ActionInvocation("save", "99"),

@@ -138,13 +138,12 @@ class TransitionLifecycleTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
     void vetoedCompleteAndExitDropLegacyAndScopedWrites(@TempDir Path tempDir) throws Exception {
         ScenarioRegistry registry = Stage2Support.load(tempDir, Map.of("scenario-demo.yaml", DEMO));
         ScenarioTransitionAlgorithm algorithm = Stage2Support.algorithm(registry, new VetoExit(), "demo");
 
         ScenarioStack completed = childFrame();
-        algorithm.apply(completed, ControllerResult.complete().withGlobal("role", "adult"), null);
+        algorithm.apply(completed, ControllerResult.complete().setSession("role", "adult"), null);
         assertEquals("demo", completed.top().scenarioId());
         assertEquals("a", completed.top().stepId());
         assertFalse(completed.sessionContext().containsKey("role"));
@@ -176,14 +175,15 @@ class TransitionLifecycleTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
     void successfulCompleteSessionWriteSurvivesAndWinsOverTheExitHandler(@TempDir Path tempDir) throws Exception {
         ScenarioRegistry registry = Stage2Support.load(tempDir, Map.of("scenario-demo.yaml", DEMO));
         ExitWritesFlag exit = new ExitWritesFlag();
         ScenarioStack stack = childFrame();
 
         Stage2Support.algorithm(registry, Map.of("demo", exit))
-                .apply(stack, ControllerResult.complete().setSession("flag", "from-complete").withGlobal("role", "adult"), null);
+                .apply(stack, ControllerResult.complete()
+                        .setSession("flag", "from-complete")
+                        .setSession("role", "adult"), null);
 
         assertEquals("home", stack.top().scenarioId());
         assertNull(exit.flagDuringExit.get());

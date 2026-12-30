@@ -42,13 +42,10 @@ import online.digitilius.loom.engine.registry.ScenarioControllerRegistry;
 
 import online.digitilius.loom.engine.controller.ContextMutation;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /**
@@ -77,8 +74,6 @@ public class ScenarioTransitionAlgorithm {
      * instead of a {@link StackOverflowError}.
      */
     static final int MAX_CALL_DEPTH = 32;
-
-    private static final Set<String> CALL_WITH_LOCAL_WARNED = ConcurrentHashMap.newKeySet();
 
     private final ScenarioRegistry registry;
     private final NavigationExecutor navigationExecutor;
@@ -167,20 +162,14 @@ public class ScenarioTransitionAlgorithm {
             case GOTO -> nested = transitionGoto(stack, result.target(), adapterContext, depth, resolved);
             case CALL -> {
                 requireCallDepth(stack, result.target());
-                warnCallWithLocal(stack, result);
-                ControllerResult parentWrites = result.withoutLocalPatch();
-                List<ContextMutation> parentResolved = parentWrites.hasPatch()
-                        ? contextWriter.resolve(stack, parentWrites)
-                        : List.of();
-                contextWriter.applyResolved(stack, parentResolved);
-                Map<String, Object> scenarioSeed = mergeSeed(result.childSeed(), callScenarioSeed(result));
+                contextWriter.applyResolved(stack, resolved);
                 nested = transitionCall(
                         stack,
                         result.target(),
                         false,
                         List.of(),
-                        scenarioSeed,
-                        callStepSeed(result),
+                        result.childSeed(),
+                        Map.of(),
                         adapterContext,
                         depth);
             }
@@ -288,33 +277,6 @@ public class ScenarioTransitionAlgorithm {
         }
         contextWriter.applyResolved(stack, writes);
         return FrameFeedback.NONE;
-    }
-
-    private static Map<String, Object> callScenarioSeed(ControllerResult result) {
-        Map<String, Object> seed = new HashMap<>();
-        if (result.localPatch() == null) {
-            return seed;
-        }
-        result.localPatch().forEach((key, value) -> {
-            if (key == null || key.startsWith(ControllerResult.VISIBILITY_PREFIX)) {
-                return;
-            }
-            seed.put(key, value);
-        });
-        return seed;
-    }
-
-    private static Map<String, Object> callStepSeed(ControllerResult result) {
-        Map<String, Object> seed = new HashMap<>();
-        if (result.localPatch() == null) {
-            return seed;
-        }
-        result.localPatch().forEach((key, value) -> {
-            if (key != null && key.startsWith(ControllerResult.VISIBILITY_PREFIX)) {
-                seed.put(key, value);
-            }
-        });
-        return seed;
     }
 
     private FrameFeedback transitionCall(
@@ -521,36 +483,6 @@ public class ScenarioTransitionAlgorithm {
 
     private void rerenderCallingStep(ScenarioStack stack, ScenarioAdapterContext adapterContext) {
         // Loader runs at render time (spec §4.3); resume does not re-enter the calling step.
-    }
-
-    private void warnCallWithLocal(ScenarioStack stack, ControllerResult result) {
-        if (result.localPatch() == null || result.localPatch().isEmpty()) {
-            return;
-        }
-        ScenarioInstance top = stack.top();
-        String scenarioId = top == null ? "?" : top.scenarioId();
-        String stepId = top == null ? "?" : top.stepId();
-        String warnKey = scenarioId + '\u0001' + stepId;
-        if (!CALL_WITH_LOCAL_WARNED.add(warnKey)) {
-            return;
-        }
-        LOG.warning("CALL withLocal at scenario " + scenarioId + " step " + stepId
-                + " keys " + result.localPatch().keySet()
-                + " moved to child scenario, switch to call().with");
-    }
-
-    private static Map<String, Object> mergeSeed(Map<String, Object> childSeed, Map<String, Object> localSeed) {
-        if ((childSeed == null || childSeed.isEmpty()) && (localSeed == null || localSeed.isEmpty())) {
-            return Map.of();
-        }
-        Map<String, Object> merged = new LinkedHashMap<>();
-        if (localSeed != null) {
-            merged.putAll(localSeed);
-        }
-        if (childSeed != null) {
-            merged.putAll(childSeed);
-        }
-        return merged;
     }
 
     /**
