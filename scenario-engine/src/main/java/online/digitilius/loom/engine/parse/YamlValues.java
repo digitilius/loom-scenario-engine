@@ -89,6 +89,29 @@ final class YamlValues {
     }
 
     /**
+     * Reads a context key that the document is allowed to read. {@code error.message} is rejected
+     * because a 2.2 engine does not write that key.
+     */
+    static String asReadKey(ParseContext ctx, Object value, String path) {
+        String text = asNonBlankString(ctx, value, path);
+        if (text == null) {
+            return null;
+        }
+        return rejectForbiddenRead(ctx, text, path) ? null : text;
+    }
+
+    /**
+     * @return {@code true} when {@code key} is the forbidden {@code error.message} read
+     */
+    static boolean rejectForbiddenRead(ParseContext ctx, String key, String path) {
+        if (!"error.message".equals(key)) {
+            return false;
+        }
+        ctx.fail(DiagnosticCode.YAML_FORBIDDEN_READ, path, path + " must not read error.message");
+        return true;
+    }
+
+    /**
      * Reads a scalar that ends up in rendered output, where an unquoted number or boolean is a
      * reasonable thing for a scenario author to write. Identifiers and message keys use
      * {@link #asString} instead, so a typo like {@code id: 123} stays an error.

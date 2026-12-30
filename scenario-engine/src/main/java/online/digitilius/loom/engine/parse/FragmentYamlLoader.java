@@ -170,6 +170,7 @@ public class FragmentYamlLoader {
             if (rowRaw instanceof Map<?, ?> rowMapRaw) {
                 Map<String, Object> rowMap = YamlValues.castMap(rowMapRaw);
                 RowSyntax.requireItems(ctx, rowMap, path + "[" + i + "].row");
+                RowSyntax.rejectVisibleTogether(ctx, rowMap, path + "[" + i + "].row");
                 if (rowMap.containsKey("visible") && !(rowMap.get("visible") instanceof Boolean)) {
                     throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "].row.visible must be a boolean");
                 }

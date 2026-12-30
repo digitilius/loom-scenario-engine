@@ -532,6 +532,7 @@ public final class ScenarioYamlLoader {
             ScenarioItemParser.Section section
     ) {
         List<?> itemsList = RowSyntax.requireItems(ctx, rowMap, path);
+        RowSyntax.rejectVisibleTogether(ctx, rowMap, path);
         String id = null;
         if (rowMap.containsKey("id")) {
             id = YamlValues.asNonBlankString(ctx, rowMap.get("id"), path + ".id");

@@ -77,14 +77,22 @@ class ScenarioActionParserTest {
     }
 
     @Test
-    void parsesScenarioCallWithInheritedHeaderAndCount() {
-        assertEquals(new CallScenarioAction("wizard", true, true), parse("""
+    void parsesScenarioCallWithInheritedHeader() {
+        assertEquals(new CallScenarioAction("wizard", true, false), parse("""
                 type: scenario
                 id: wizard
                 header:
                   inherit: true
-                count: true
                 """));
+    }
+
+    @Test
+    void rejectsScenarioCallCount() {
+        assertMessage("action has unknown field: count", """
+                type: scenario
+                id: wizard
+                count: true
+                """);
     }
 
     @Test
@@ -146,17 +154,16 @@ class ScenarioActionParserTest {
     }
 
     @Test
-    void parsesInvokeWithArgumentAndCount() {
+    void parsesInvokeWithArgument() {
         InvokeAction action = (InvokeAction) parse("""
                 type: invoke
                 name: save-task
                 argument: draft
-                count: true
                 """);
 
         assertEquals("save-task", action.name());
         assertEquals("draft", action.argument());
-        assertTrue(action.count());
+        assertFalse(action.count());
         assertNull(action.toast());
         assertNull(action.sticker());
     }
@@ -186,11 +193,11 @@ class ScenarioActionParserTest {
     }
 
     @Test
-    void rejectsInvokeWithNonBooleanCount() {
-        assertMessage("action.count must be a boolean", """
+    void rejectsInvokeCount() {
+        assertMessage("action has unknown field: count", """
                 type: invoke
                 name: save
-                count: 1
+                count: true
                 """);
     }
 
@@ -456,6 +463,16 @@ class ScenarioActionParserTest {
         ScenarioParseException ex = assertThrows(
                 ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(ParseContext.failFast("test"), "3 seconds", "ttl"));
         assertEquals("ttl must be a duration string like 3s, 500ms, 2m, or 1h", ex.getMessage());
+    }
+
+    @Test
+    void rejectsDurationWithSurroundingWhitespace() {
+        ScenarioParseException leading = assertThrows(
+                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(ParseContext.failFast("test"), " 3s", "ttl"));
+        assertEquals("ttl must be a duration string like 3s, 500ms, 2m, or 1h", leading.getMessage());
+        ScenarioParseException trailing = assertThrows(
+                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(ParseContext.failFast("test"), "3s ", "ttl"));
+        assertEquals("ttl must be a duration string like 3s, 500ms, 2m, or 1h", trailing.getMessage());
     }
 
     @Test

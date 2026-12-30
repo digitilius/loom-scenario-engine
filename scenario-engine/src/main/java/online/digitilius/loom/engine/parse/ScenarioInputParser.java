@@ -38,8 +38,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Logger;
 
 /**
  * Parses the {@code input} block of a step: its type, binding, validation rules, default value, and
@@ -47,17 +45,12 @@ import java.util.logging.Logger;
  */
 final class ScenarioInputParser {
 
-    private static final Logger LOG = Logger.getLogger(ScenarioInputParser.class.getName());
-
-    /** One warning per {@code details} path that uses deprecated {@code globalTarget}. */
-    private static final Set<String> DEPRECATED_GLOBAL_TARGET_WARNED = ConcurrentHashMap.newKeySet();
-
     private static final Set<String> INPUT_FIELDS = Set.of(
             "type", "target", "source", "validation", "default", "emptyState", "prompt", "pagination", "details",
             "commit");
     private static final Set<String> PAGINATION_FIELDS =
             Set.of("page", "pageSizeKey", "first", "prev", "next", "last", "inactiveLabel");
-    private static final Set<String> DETAILS_FIELDS = Set.of("scenario", "as", "globalTarget", "header", "in");
+    private static final Set<String> DETAILS_FIELDS = Set.of("scenario", "as", "header", "in");
 
     private ScenarioInputParser() {
     }
@@ -205,8 +198,7 @@ final class ScenarioInputParser {
     }
 
     /**
-     * Parses {@code input.details}. Prefer YAML key {@code as}; {@code globalTarget} remains
-     * supported with a deprecation warning (issue #27).
+     * Parses {@code input.details}. The selected value is written into the child under {@code as}.
      */
     @SuppressWarnings("deprecation")
     private static ChoiceDetailsDefinition parseDetails(ParseContext ctx, Object raw, String path) {
@@ -226,32 +218,15 @@ final class ScenarioInputParser {
         } else {
             scenarioId = YamlValues.asNonBlankString(ctx, map.get("scenario"), path + ".scenario");
         }
-        boolean hasAs = map.containsKey("as");
-        boolean hasGlobalTarget = map.containsKey("globalTarget");
-        if (hasAs && hasGlobalTarget) {
-            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must not contain both as and globalTarget");
-        }
-        String seedKey = null;
-        if (hasAs && !hasGlobalTarget) {
-            seedKey = YamlValues.asNonBlankString(ctx, map.get("as"), path + ".as");
-        } else if (hasGlobalTarget && !hasAs) {
-            seedKey = YamlValues.asNonBlankString(ctx, map.get("globalTarget"), path + ".globalTarget");
-            warnDeprecatedGlobalTarget(path);
-        }
+        String seedKey = map.containsKey("as")
+                ? YamlValues.asNonBlankString(ctx, map.get("as"), path + ".as")
+                : null;
         boolean headerInherit = HeaderInheritParser.parse(ctx, map.get("header"), path + ".header");
         List<String> in = InKeysParser.parseOptional(ctx, map.get("in"), path + ".in");
         if (scenarioId == null) {
             return null;
         }
         return new ChoiceDetailsDefinition(scenarioId, seedKey, headerInherit, in);
-    }
-
-    private static void warnDeprecatedGlobalTarget(String path) {
-        if (!DEPRECATED_GLOBAL_TARGET_WARNED.add(path)) {
-            return;
-        }
-        LOG.warning("details " + path + " uses deprecated key globalTarget; use as instead."
-                + " See issue #27.");
     }
 
     private static ChoicePaginationDefinition parsePagination(ParseContext ctx, Object raw, String path) {

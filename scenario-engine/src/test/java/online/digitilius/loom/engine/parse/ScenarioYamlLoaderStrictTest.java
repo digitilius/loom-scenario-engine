@@ -335,9 +335,8 @@ class ScenarioYamlLoaderStrictTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void loadsDetailsScenarioWithoutResolvingIt() {
-        ScenarioDefinition definition = load("""
+    void rejectsDetailsGlobalTargetWithoutResolvingTheScenario() {
+        ScenarioParseException ex = assertThrows(ScenarioParseException.class, () -> load("""
                 id: list
                 start: main
                 steps:
@@ -353,10 +352,8 @@ class ScenarioYamlLoaderStrictTest {
                       details:
                         scenario: missing-scenario
                         globalTarget: task.id
-                """);
-
-        assertEquals("missing-scenario", definition.steps().get("main").input().details().scenarioId());
-        assertEquals("task.id", definition.steps().get("main").input().details().globalTarget());
+                """));
+        assertTrue(ex.getMessage().contains("has unknown field: globalTarget"), ex.getMessage());
     }
 
     @Test

@@ -30,7 +30,6 @@ steps:
               action:
                 type: scenario
                 id: cart
-                count: true
           - button:
               text: "Назад"
               action:

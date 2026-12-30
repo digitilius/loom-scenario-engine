@@ -239,7 +239,7 @@ final class ResolvableTextParser {
             return new TextArg.LiteralArg(literal);
         }
         YamlValues.rejectUnknownKey(ctx, map, REF_ARG_FIELDS, path);
-        String refPath = YamlValues.asNonBlankString(ctx, map.get("ref"), path + ".ref");
+        String refPath = YamlValues.asReadKey(ctx, map.get("ref"), path + ".ref");
         if (refPath == null) {
             return null;
         }

@@ -109,7 +109,16 @@ final class ScenarioItemParser {
         }
         Map.Entry<String, Object> entry = map.entrySet().iterator().next();
         return switch (entry.getKey()) {
-            case "text" -> parseTextItem(ctx, entry.getValue(), path + ".text");
+            case "text" -> {
+                if (section == Section.ACTIONS) {
+                    ctx.fail(
+                            DiagnosticCode.ROW_SHAPE,
+                            path,
+                            "text items are not allowed in actions at " + path);
+                    yield null;
+                }
+                yield parseTextItem(ctx, entry.getValue(), path + ".text");
+            }
             case "message" -> {
                 if (!requireBody(ctx, section, "message", path)) {
                     yield null;
@@ -234,7 +243,7 @@ final class ScenarioItemParser {
                 ctx.fail(DiagnosticCode.YAML_REQUIRED, path + ".ref", path + ".ref is required");
                 return null;
             }
-            String ref = YamlValues.asNonBlankString(ctx, map.get("ref"), path + ".ref");
+            String ref = YamlValues.asReadKey(ctx, map.get("ref"), path + ".ref");
             return ref == null ? null : new MarkdownSource.Ref(ref);
         }
         String literal = YamlValues.asNonBlankString(ctx, raw, path);
@@ -299,6 +308,9 @@ final class ScenarioItemParser {
         Map<String, Object> map = YamlValues.castMap(mapRaw);
         YamlValues.rejectUnknown(ctx, map, FIELD_FIELDS, path);
         String source = YamlValues.requireString(ctx, map, "source", path + ".source");
+        if (source != null) {
+            YamlValues.rejectForbiddenRead(ctx, source, path + ".source");
+        }
         ResolvableTextParser.rejectBothForms(ctx, map, "label", "labelKey", path);
         boolean hasLabel = map.containsKey("label") || map.containsKey("labelKey");
         boolean hasArgs = map.containsKey("args");
@@ -590,6 +602,7 @@ final class ScenarioItemParser {
                     buttonPath + ".command is not supported; use action");
         }
         YamlValues.rejectUnknown(ctx, map, BUTTON_FIELDS, buttonPath);
+        RowSyntax.rejectVisibleTogether(ctx, map, buttonPath);
         boolean oneForm = ResolvableTextParser.requireOneForm(ctx, map, "text", "textKey", buttonPath);
         if (!map.containsKey("action")) {
             ctx.fail(DiagnosticCode.YAML_REQUIRED, buttonPath + ".action", buttonPath + ".action is required");
