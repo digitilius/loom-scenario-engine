@@ -97,7 +97,7 @@
           "not": {
             "const": "error.message"
           },
-          "description": "error.message is not written by a 2.1 engine (§5.10)"
+          "description": "error.message is not written by a 2.2 engine (§5.10)"
         }
       ]
     },
@@ -110,7 +110,7 @@
           "not": {
             "const": "error.message"
           },
-          "description": "error.message is not written by a 2.1 engine (§5.10)"
+          "description": "error.message is not written by a 2.2 engine (§5.10)"
         }
       ]
     },

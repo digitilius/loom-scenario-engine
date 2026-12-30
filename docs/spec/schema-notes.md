@@ -29,7 +29,7 @@
 | `visible` together with `visibleWhen` on a row mapping or button (§7.2.2, Q6) | `not: { required: [visible, visibleWhen] }` |
 | `count` on an action (§12.3) | per-type action `additionalProperties` |
 | `details.globalTarget` (§13.10) | `details` `additionalProperties` |
-| reading `error.message` | `not: { const: error.message }` on `field.source`, args `ref`, `markdown.ref`, `visibleWhen.filled` / `empty` |
+| reading `error.message` (`readKey` in the schema) | `not: { const: error.message }` on `field.source`, args `ref`, `markdown.ref`, `visibleWhen.filled` / `empty`; forbidden because a 2.2 engine does not write `error.message` (§5.10) |
 
 - **Placement (§10.1).**
   - `button` is allowed only in action rows.
@@ -71,15 +71,16 @@
   - A poll or quiz has 1–12 options.
   - Quiz `correct` ≥ 1.
 
-## 3. What the schema cannot express (checked by the engine at bootstrap)
+## 3. What the schema cannot express (checked outside JSON Schema)
 
-The following are **checked by the engine at bootstrap** (load, startup, or hot deploy; §15). A document that passes the schema can still fail these checks.
+The following are enforced when a document is loaded, at bootstrap (startup or hot deploy; §15), or at runtime, depending on the check. A document that passes the schema can still fail them.
 
 | Check | Spec | Why not in the schema |
 |-------|------|------------------------|
 | `start` names a key of `steps` | §3 | cross-reference to sibling keys |
 | `next` and `goto.step` name a step of the same scenario | §4, §12 | cross-reference |
-| `call.id`, `scenario` action `id`, and `details` scenario name a registered scenario | §4.2, §12, §13.10 | needs the set of all loaded documents |
+| `call.id` and `details` scenario name a registered scenario | §4.2, §13.10 | needs the set of all loaded documents |
+| `scenario` action `id` names a registered scenario | §12, §15 | planned for bootstrap (today only `call` and `details` are checked) |
 | Scenario `id` equals the bound controller id | §3, §15 | Java binding |
 | Row ids unique across a step's `body` and `actions`; header row ids unique within the header | §6.2, §7.1 | uniqueness across nested values |
 | At most one `poll`/`quiz` per step body | §10.8 | counting across rows (and across expanded fragments) |
@@ -92,9 +93,9 @@ The following are **checked by the engine at bootstrap** (load, startup, or hot 
 | `invoke` names resolve (at runtime, generic error toast) | §12.2 | Java binding (runtime, not bootstrap) |
 | Choice `source` provider id is registered | §13.8.1 | Java binding |
 | `source.enum` is an enum class on the classpath, and `values` are its constants | §13.8.2 | Java reflection (`ChoiceSourceValidator` → `EnumChoiceSources.validate`) |
-| Option values unique within `source.options` | §13.8.3 | JSON Schema `uniqueItems` compares whole objects, not one property |
-| `quiz.correct` ≤ number of options | §10.8 | relational |
-| `validation.minLength ≤ maxLength`, `min ≤ max` | §13.6 | relational |
+| Option values unique within `source.options` | §13.8.3 | runtime at render (`DefaultChoiceOptionsResolver`); JSON Schema `uniqueItems` compares whole objects, not one property |
+| `quiz.correct` ≤ number of options | §10.8 | parser at document load (`ScenarioItemParser`) |
+| `validation.minLength ≤ maxLength`, `min ≤ max` | §13.6 | parser at document load (`ScenarioInputParser` / item parsers) |
 | `date` `default` / bounds resolve against the runtime clock | §13.6, §13.7 | runtime value |
 | Repeated mapping keys | §2.2 | merged before validation (the validator script reports them) |
 | Loader limits: 2 MiB, 50 aliases, 50 nesting levels | §2.3 | parser limits |

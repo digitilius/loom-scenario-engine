@@ -1,6 +1,6 @@
 # Loom Scenario Previewer — концепция
 
-Статус: концепт, кода нет. Нормативный YAML — черновик [`scenario-dsl-2.2.md`](scenario-dsl-2.2.md), Java-контракт — [`controller-api-2.1.md`](controller-api-2.1.md). Факты о движке сверены с исходниками ветки `telegram-message-formatting` (7c6906c).
+Статус: концепт, кода нет. Нормативный YAML — [`scenario-dsl-2.2.md`](scenario-dsl-2.2.md), Java-контракт — [`controller-api-2.1.md`](controller-api-2.1.md). Факты о движке сверены с исходниками репозитория на ветке `main`.
 
 ## 1. Цель и аудитория
 
@@ -81,7 +81,7 @@ variants:                                     # именованные сост�
 - в графе рисует пунктирное ребро «решает обработчик» с подписями исходов из `outcomes`;
 - в кликабельном режиме показывает выбор исхода; при одном исходе применяет его сразу;
 - без `outcomes` выполняет `stay()` и помечает кнопку «нет фикстуры»;
-- исход `fail` показывает error-toast с `message` (целевое поведение 2.1, spec §5.10).
+- исход `fail` показывает error-toast с `message` (§5.10 в [`scenario-dsl-2.2.md`](scenario-dsl-2.2.md)).
 
 ## 4. Переиспользование движка (по исходникам)
 
@@ -99,12 +99,12 @@ variants:                                     # именованные сост�
 **Работает ли движок без контроллеров.** Да, с оговорками (`ScenarioControllerDispatcher`, `ScenarioTransitionAlgorithm`):
 - отсутствующий `@OnStepEnter`/`@OnStepExit` даёт `stay()`, рендер идёт;
 - отсутствующее действие даёт `fail("unknown action: <name>")`, то есть в базовой версии пишется `error.message`. Превьюер должен перехватывать такие действия до движка или регистрировать заглушки;
-- отсутствующий загрузчик вызывает (`ScenarioLoadRegistry`, публичный `register(name, ScenarioLoadMethod)`) `IllegalStateException` «Unknown load» внутри `applyStepLoad`; в базовой версии это `error.message` и пропуск enter-хука. Нужны загрузчики-заглушки из фикстур;
+- отсутствующий загрузчик при рендере шага (`RenderOverlay`, §4.3) даёт generic error toast и диагностику; enter-хук не пропускается. Нужны загрузчики-заглушки из фикстур (`ScenarioLoadRegistry.register`);
 - отсутствующий `ChoiceProvider` — `ScenarioRuntimeException`; нужны провайдеры из фикстур (`ChoiceProviderRegistry`).
 
 Сборка без Spring возможна вручную, как в `examples/quickstart/ScenarioEngineFactory`: `ScenarioRegistry`, `ScenarioTransitionAlgorithmFactory(registry, navigationExecutor, dispatcher, loadRegistry)`, `ChoiceOptionsResolver`, парсеры и валидаторы ввода, `Countable`. Заглушки обработчиков регистрируются через `ScenarioHandlerRegistry.registerAction(scenarioId, name, new ScenarioHandlerMethod(stub, method))`: один метод-заглушка на все имена, исход выбирается по `ActionInvocation.name()`. Это `@InternalApi`, поэтому превьюер — часть репозитория движка и версионируется вместе с ним.
 
-**Ограничение базовой версии.** `VisibleWhenParser` требует `key` и ровно один оператор `filled` или `empty` (форма `{ key, filled|empty: <boolean> }`). `eq`/`neq`/`isTrue`/`isFalse` отклоняются при загрузке. Документы в форме операнда черновика 2.2 (`visibleWhen: { filled: k }`, [`scenario-dsl-2.2.md`](scenario-dsl-2.2.md)) базовый парсер пока не загрузит. Превьюер имеет смысл строить поверх парсера 2.2, когда форма операнда будет реализована (spec Appendix B).
+**Парсер YAML.** Норма DSL 2.2 — операндная форма `visibleWhen: { filled: k }` / `{ empty: k }` (§7.2.1 в [`scenario-dsl-2.2.md`](scenario-dsl-2.2.md)). На `main` до завершения миграции парсер ещё может принимать устаревшую форму `{ key, filled|empty: <boolean> }`. Превьюер должен вычислять видимость по §7.2.1 независимо от того, какой парсер загрузил документ.
 
 ## 5. Форматы вывода
 
