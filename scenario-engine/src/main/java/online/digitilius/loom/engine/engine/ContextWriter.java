@@ -29,14 +29,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Logger;
 
 /**
  * Applies {@link ControllerResult} writes to session, scenario, and step.
  */
 final class ContextWriter {
-
-    private static final Logger LOG = Logger.getLogger(ContextWriter.class.getName());
 
     private final ContextKeyRegistry registry;
 
@@ -92,15 +89,21 @@ final class ContextWriter {
         applyResolved(stack, resolved, Filter.SESSION);
     }
 
-    void warnIfFrameWrites(ScenarioStack stack, List<ContextMutation> resolved) {
-        if (!hasFrameWrites(resolved)) {
+    /**
+     * {@code complete} and {@code exit} discard the current frame, so {@code step} and
+     * {@code scenario} writes on that result are a runtime error (spec §14.4). Session writes
+     * stay allowed.
+     */
+    void requireNoFrameWrites(ScenarioStack stack, List<ContextMutation> resolved) {
+        if (resolved == null || resolved.isEmpty() || !hasFrameWrites(resolved)) {
             return;
         }
         ScenarioInstance top = stack.top();
         String scenarioId = top == null ? "?" : top.scenarioId();
         String stepId = top == null ? "?" : top.stepId();
-        LOG.warning("Patch on a frame that is being removed at scenario " + scenarioId
-                + " step " + stepId + "; use complete(data) or setSession");
+        throw new ScenarioRuntimeException(
+                "Patch on a frame that is being removed at scenario " + scenarioId
+                        + " step " + stepId + "; use complete(data) or setSession");
     }
 
     boolean hasFrameWrites(List<ContextMutation> mutations) {

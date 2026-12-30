@@ -33,15 +33,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -269,7 +263,7 @@ class ContextGotoCallTest {
     }
 
     @Test
-    void completeWithScenarioWriteWarns(@TempDir Path tempDir) throws Exception {
+    void completeWithScenarioWriteThrows(@TempDir Path tempDir) throws Exception {
         ScenarioRegistry registry = load(tempDir, """
                 id: demo
                 start: a
@@ -281,33 +275,19 @@ class ContextGotoCallTest {
         stack.push(new ScenarioInstance("home", "main", Map.of(), null));
         stack.push(new ScenarioInstance("demo", "a", Map.of(), "main"));
 
-        Logger logger = Logger.getLogger(ContextWriter.class.getName());
-        List<String> messages = new ArrayList<>();
-        Handler handler = new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                messages.add(record.getMessage());
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        logger.addHandler(handler);
-        logger.setLevel(Level.WARNING);
-        try {
-            algorithm(registry, frozen()).apply(
-                    stack,
-                    ControllerResult.complete().setScenario("task.title", "x"),
-                    null);
-        } finally {
-            logger.removeHandler(handler);
-        }
-        assertTrue(messages.stream().anyMatch(message -> message.contains("complete(data)")));
+        ScenarioRuntimeException ex = assertThrows(
+                ScenarioRuntimeException.class,
+                () -> algorithm(registry, frozen()).apply(
+                        stack,
+                        ControllerResult.complete().setScenario("task.title", "x"),
+                        null));
+        assertEquals(
+                "Patch on a frame that is being removed at scenario demo step a; use complete(data) or setSession",
+                ex.getMessage());
+        assertEquals("demo", stack.top().scenarioId());
+        assertEquals("a", stack.top().stepId());
+        assertFalse(stack.top().scenarioContext().containsKey("task.title"));
+        assertFalse(stack.parentOrNull().scenarioContext().containsKey("task.title"));
     }
 
     private static ScenarioRegistry load(Path tempDir, String yaml) throws Exception {
