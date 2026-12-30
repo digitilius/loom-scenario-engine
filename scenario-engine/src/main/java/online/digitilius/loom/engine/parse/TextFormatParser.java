@@ -31,38 +31,51 @@ final class TextFormatParser {
     private TextFormatParser() {
     }
 
-    static List<TextStyle> parseFromValue(Object raw, String path) {
+    static List<TextStyle> parseFromValue(ParseContext ctx, Object raw, String path) {
         if (!(raw instanceof Map<?, ?> mapRaw)) {
             return List.of();
         }
-        return parseFromMap(YamlValues.castMap(mapRaw), path);
+        return parseFromMap(ctx, YamlValues.castMap(mapRaw), path);
     }
 
-    static List<TextStyle> parseFromMap(Map<String, Object> map, String path) {
+    static List<TextStyle> parseFromMap(ParseContext ctx, Map<String, Object> map, String path) {
         if (!map.containsKey("format")) {
             return List.of();
         }
-        return parse(map.get("format"), path + ".format");
+        return parse(ctx, map.get("format"), path + ".format");
     }
 
-    static List<TextStyle> parse(Object raw, String path) {
+    static List<TextStyle> parse(ParseContext ctx, Object raw, String path) {
         if (raw instanceof String token) {
-            return validate(List.of(parseToken(token, path)), path);
+            TextStyle style = parseToken(ctx, token, path);
+            if (style == null) {
+                return List.of();
+            }
+            return validate(ctx, List.of(style), path);
         }
         if (!(raw instanceof List<?> list)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must be a style token or a list of style tokens");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must be a style token or a list of style tokens");
+            return List.of();
         }
         if (list.isEmpty()) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must not be empty");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must not be empty");
+            return List.of();
         }
         List<TextStyle> styles = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
-            styles.add(parseToken(YamlValues.asString(list.get(i), path + "[" + i + "]"), path + "[" + i + "]"));
+            String token = YamlValues.asString(ctx, list.get(i), path + "[" + i + "]");
+            if (token == null) {
+                continue;
+            }
+            TextStyle style = parseToken(ctx, token, path + "[" + i + "]");
+            if (style != null) {
+                styles.add(style);
+            }
         }
-        return validate(styles, path);
+        return validate(ctx, styles, path);
     }
 
-    private static TextStyle parseToken(String token, String path) {
+    private static TextStyle parseToken(ParseContext ctx, String token, String path) {
         return switch (token) {
             case "bold" -> TextStyle.BOLD;
             case "italic" -> TextStyle.ITALIC;
@@ -70,13 +83,17 @@ final class TextFormatParser {
             case "strikethrough" -> TextStyle.STRIKETHROUGH;
             case "spoiler" -> TextStyle.SPOILER;
             case "code" -> TextStyle.CODE;
-            default -> throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " has unsupported value: " + token);
+            default -> {
+                ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " has unsupported value: " + token);
+                yield null;
+            }
         };
     }
 
-    private static List<TextStyle> validate(List<TextStyle> styles, String path) {
+    private static List<TextStyle> validate(ParseContext ctx, List<TextStyle> styles, String path) {
         if (styles.contains(TextStyle.CODE) && styles.size() > 1) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " code cannot be combined with other styles");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " code cannot be combined with other styles");
+            return List.of();
         }
         return List.copyOf(styles);
     }

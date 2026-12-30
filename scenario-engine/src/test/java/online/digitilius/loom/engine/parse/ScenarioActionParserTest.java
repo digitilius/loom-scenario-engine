@@ -227,7 +227,7 @@ class ScenarioActionParserTest {
     @Test
     void rejectsNonMappingAction() {
         ScenarioParseException ex = assertThrows(
-                ScenarioParseException.class, () -> ScenarioActionParser.parse("cancel", "action"));
+                ScenarioParseException.class, () -> ScenarioActionParser.parse(ParseContext.failFast("test"), "cancel", "action"));
         assertEquals("action must be a mapping", ex.getMessage());
     }
 
@@ -436,32 +436,32 @@ class ScenarioActionParserTest {
 
     @Test
     void parsesEveryDurationUnit() {
-        assertEquals(Duration.ofMillis(250), ScenarioActionParser.parseDuration("250ms", "ttl"));
-        assertEquals(Duration.ofSeconds(3), ScenarioActionParser.parseDuration("3s", "ttl"));
-        assertEquals(Duration.ofMinutes(2), ScenarioActionParser.parseDuration("2m", "ttl"));
-        assertEquals(Duration.ofHours(1), ScenarioActionParser.parseDuration("1H", "ttl"));
-        assertEquals(Duration.ofMillis(1500), ScenarioActionParser.parseDuration(1500, "ttl"));
-        assertEquals(Duration.ZERO, ScenarioActionParser.parseDuration(0, "ttl"));
+        assertEquals(Duration.ofMillis(250), ScenarioActionParser.parseDuration(ParseContext.failFast("test"), "250ms", "ttl"));
+        assertEquals(Duration.ofSeconds(3), ScenarioActionParser.parseDuration(ParseContext.failFast("test"), "3s", "ttl"));
+        assertEquals(Duration.ofMinutes(2), ScenarioActionParser.parseDuration(ParseContext.failFast("test"), "2m", "ttl"));
+        assertEquals(Duration.ofHours(1), ScenarioActionParser.parseDuration(ParseContext.failFast("test"), "1H", "ttl"));
+        assertEquals(Duration.ofMillis(1500), ScenarioActionParser.parseDuration(ParseContext.failFast("test"), 1500, "ttl"));
+        assertEquals(Duration.ZERO, ScenarioActionParser.parseDuration(ParseContext.failFast("test"), 0, "ttl"));
     }
 
     @Test
     void rejectsNegativeNumericDuration() {
         ScenarioParseException ex = assertThrows(
-                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(-1, "ttl"));
+                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(ParseContext.failFast("test"), -1, "ttl"));
         assertEquals("ttl must be a non-negative duration", ex.getMessage());
     }
 
     @Test
     void rejectsMalformedDurationString() {
         ScenarioParseException ex = assertThrows(
-                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration("3 seconds", "ttl"));
+                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(ParseContext.failFast("test"), "3 seconds", "ttl"));
         assertEquals("ttl must be a duration string like 3s, 500ms, 2m, or 1h", ex.getMessage());
     }
 
     @Test
     void rejectsDurationOfUnsupportedType() {
         ScenarioParseException ex = assertThrows(
-                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(List.of("3s"), "ttl"));
+                ScenarioParseException.class, () -> ScenarioActionParser.parseDuration(ParseContext.failFast("test"), List.of("3s"), "ttl"));
         assertEquals("ttl must be a duration string like 3s", ex.getMessage());
     }
 
@@ -491,6 +491,6 @@ class ScenarioActionParserTest {
     }
 
     private static ScenarioAction parse(String yaml) {
-        return ScenarioActionParser.parse(ScenarioYamlFactory.newYaml().load(yaml), "action");
+        return ScenarioActionParser.parse(ParseContext.failFast("test"), ScenarioYamlFactory.newYaml().load(yaml), "action");
     }
 }

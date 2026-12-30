@@ -37,41 +37,52 @@ final class VisibleWhenParser {
     private VisibleWhenParser() {
     }
 
-    static VisibleWhen parse(Object raw, String path) {
+    static VisibleWhen parse(ParseContext ctx, Object raw, String path) {
         if (raw == null) {
             return null;
         }
         if (!(raw instanceof Map<?, ?> mapRaw)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a mapping");
+            return null;
         }
         Map<String, Object> map = YamlValues.castMap(mapRaw);
-        YamlValues.rejectUnknownKey(map, FIELDS, path);
+        YamlValues.rejectUnknownKey(ctx, map, FIELDS, path);
+        String key = null;
         if (!map.containsKey("key")) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, path + ".key", path + ".key is required");
+            ctx.fail(DiagnosticCode.YAML_REQUIRED, path + ".key", path + ".key is required");
+        } else {
+            key = YamlValues.asNonBlankString(ctx, map.get("key"), path + ".key");
         }
-        String key = YamlValues.asNonBlankString(map.get("key"), path + ".key");
         int operators = 0;
         VisibleWhen.Operator operator = null;
         Presence filled = null;
         Presence empty = null;
         if (map.containsKey("filled")) {
             operators++;
-            filled = presenceFlag(map.get("filled"), path + ".filled");
-            operator = filled.value() ? VisibleWhen.Operator.FILLED : VisibleWhen.Operator.EMPTY;
+            filled = presenceFlag(ctx, map.get("filled"), path + ".filled");
+            if (filled != null) {
+                operator = filled.value() ? VisibleWhen.Operator.FILLED : VisibleWhen.Operator.EMPTY;
+            }
         }
         if (map.containsKey("empty")) {
             operators++;
-            empty = presenceFlag(map.get("empty"), path + ".empty");
-            operator = empty.value() ? VisibleWhen.Operator.EMPTY : VisibleWhen.Operator.FILLED;
+            empty = presenceFlag(ctx, map.get("empty"), path + ".empty");
+            if (empty != null) {
+                operator = empty.value() ? VisibleWhen.Operator.EMPTY : VisibleWhen.Operator.FILLED;
+            }
         }
         if (operators != 1) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one operator");
+            ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " must contain exactly one operator");
+            return null;
         }
         if (filled != null && filled.implicitTrue()) {
             warnImplicitTrue(path + ".filled", "filled");
         }
         if (empty != null && empty.implicitTrue()) {
             warnImplicitTrue(path + ".empty", "empty");
+        }
+        if (key == null || operator == null) {
+            return null;
         }
         return new VisibleWhen(key, operator);
     }
@@ -80,11 +91,13 @@ final class VisibleWhenParser {
      * Reads a presence flag. {@code null} is the historical bare {@code filled:} / {@code empty:}
      * form and means {@code true}. Every other non-boolean is a load error.
      */
-    private static Presence presenceFlag(Object value, String path) {
+    private static Presence presenceFlag(ParseContext ctx, Object value, String path) {
         if (value == null) {
             return new Presence(true, true);
         }
-        return new Presence(YamlValues.asBoolean(value, path), false);
+        return YamlValues.asBoolean(ctx, value, path)
+                .map(parsed -> new Presence(parsed, false))
+                .orElse(null);
     }
 
     private static void warnImplicitTrue(String fieldPath, String name) {

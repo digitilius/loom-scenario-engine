@@ -31,31 +31,37 @@ final class InKeysParser {
     private InKeysParser() {
     }
 
-    static List<String> parseOptional(Object raw, String path) {
+    static List<String> parseOptional(ParseContext ctx, Object raw, String path) {
         if (raw == null) {
             return List.of();
         }
         if (raw instanceof Map<?, ?>) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list of keys, not a mapping");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a list of keys, not a mapping");
+            return List.of();
         }
         if (!(raw instanceof List<?> list)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path, path + " must be a list of keys");
+            ctx.fail(DiagnosticCode.YAML_TYPE, path, path + " must be a list of keys");
+            return List.of();
         }
         List<String> keys = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < list.size(); i++) {
             Object entry = list.get(i);
             if (entry == null) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must not be null");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must not be null");
+                continue;
             }
             if (!(entry instanceof String key)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a string");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a string");
+                continue;
             }
             if (key.isBlank()) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a non-blank string");
+                ctx.fail(DiagnosticCode.YAML_TYPE, path + "[" + i + "]", path + "[" + i + "] must be a non-blank string");
+                continue;
             }
             if (!seen.add(key)) {
-                throw ScenarioParseException.of(DiagnosticCode.YAML_SHAPE, path, path + " has duplicate key: " + key);
+                ctx.fail(DiagnosticCode.YAML_SHAPE, path, path + " has duplicate key: " + key);
+                continue;
             }
             keys.add(key);
         }

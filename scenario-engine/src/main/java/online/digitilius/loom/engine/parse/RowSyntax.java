@@ -36,14 +36,17 @@ final class RowSyntax {
      * Rejects unknown row keys and returns the {@code items} list.
      *
      * @param rowPath path of the row mapping itself, so messages read as {@code ....row.items}
+     * @return the items list, or {@code null} when collect mode cannot read it
      */
-    static List<?> requireItems(Map<String, Object> rowMap, String rowPath) {
-        YamlValues.rejectUnknownKey(rowMap, ROW_FIELDS, rowPath);
+    static List<?> requireItems(ParseContext ctx, Map<String, Object> rowMap, String rowPath) {
+        YamlValues.rejectUnknownKey(ctx, rowMap, ROW_FIELDS, rowPath);
         if (!rowMap.containsKey("items")) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_REQUIRED, rowPath + ".items", rowPath + ".items is required");
+            ctx.fail(DiagnosticCode.YAML_REQUIRED, rowPath + ".items", rowPath + ".items is required");
+            return null;
         }
         if (!(rowMap.get("items") instanceof List<?> items)) {
-            throw ScenarioParseException.of(DiagnosticCode.YAML_TYPE, rowPath + ".items", rowPath + ".items must be a list");
+            ctx.fail(DiagnosticCode.YAML_TYPE, rowPath + ".items", rowPath + ".items must be a list");
+            return null;
         }
         return items;
     }

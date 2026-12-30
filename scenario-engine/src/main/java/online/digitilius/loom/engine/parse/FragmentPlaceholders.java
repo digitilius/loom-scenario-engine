@@ -1,12 +1,12 @@
 /*
  * Copyright 2026 Stanislav Makarov
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- * 
+ *
  *     http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -30,64 +30,66 @@ final class FragmentPlaceholders {
     private FragmentPlaceholders() {
     }
 
-    static Set<String> collect(Object node) {
+    static Set<String> collect(ParseContext ctx, Object node) {
         Set<String> names = new LinkedHashSet<>();
-        collectInto(node, names);
+        collectInto(ctx, node, names);
         return names;
     }
 
-    static Object substitute(Object node, Map<String, String> arguments, String path) {
+    static Object substitute(ParseContext ctx, Object node, Map<String, String> arguments, String path) {
         if (node == null) {
             return null;
         }
         if (node instanceof String text) {
-            return substituteString(text, arguments, path);
+            return substituteString(ctx, text, arguments, path);
         }
         if (node instanceof Map<?, ?> mapRaw) {
             Map<String, Object> result = new java.util.LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : mapRaw.entrySet()) {
                 String key = String.valueOf(entry.getKey());
-                result.put(key, substitute(entry.getValue(), arguments, path + "." + key));
+                result.put(key, substitute(ctx, entry.getValue(), arguments, path + "." + key));
             }
             return result;
         }
         if (node instanceof List<?> list) {
             List<Object> result = new java.util.ArrayList<>(list.size());
             for (int i = 0; i < list.size(); i++) {
-                result.add(substitute(list.get(i), arguments, path + "[" + i + "]"));
+                result.add(substitute(ctx, list.get(i), arguments, path + "[" + i + "]"));
             }
             return result;
         }
         return node;
     }
 
-    static void rejectNestedFragments(Object node, String path) {
+    static void rejectNestedFragments(ParseContext ctx, Object node, String path) {
         if (node instanceof Map<?, ?> mapRaw) {
             if (mapRaw.containsKey("fragment")) {
-                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Nested fragment references are not allowed at " + path);
+                ctx.fail(DiagnosticCode.REF_FRAGMENT, path, "Nested fragment references are not allowed at " + path);
             }
             for (Map.Entry<?, ?> entry : mapRaw.entrySet()) {
-                rejectNestedFragments(entry.getValue(), path + "." + entry.getKey());
+                rejectNestedFragments(ctx, entry.getValue(), path + "." + entry.getKey());
             }
             return;
         }
         if (node instanceof List<?> list) {
             for (int i = 0; i < list.size(); i++) {
-                rejectNestedFragments(list.get(i), path + "[" + i + "]");
+                rejectNestedFragments(ctx, list.get(i), path + "[" + i + "]");
             }
         }
     }
 
-    private static void collectInto(Object node, Set<String> names) {
+    private static void collectInto(ParseContext ctx, Object node, Set<String> names) {
         if (node instanceof String text) {
             Matcher matcher = PLACEHOLDER.matcher(text);
             while (matcher.find()) {
                 String name = matcher.group(1);
                 if (name == null || name.isBlank()) {
-                    throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, "", "Empty fragment placeholder ${}");
+                    ctx.fail(DiagnosticCode.REF_FRAGMENT, "", "Empty fragment placeholder ${}");
+                    continue;
                 }
                 if (name.indexOf('{') >= 0 || name.indexOf('}') >= 0) {
-                    throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, "", "Invalid fragment placeholder: ${" + name + "}");
+                    ctx.fail(DiagnosticCode.REF_FRAGMENT, "", "Invalid fragment placeholder: ${" + name + "}");
+                    continue;
                 }
                 names.add(name);
             }
@@ -95,34 +97,46 @@ final class FragmentPlaceholders {
         }
         if (node instanceof Map<?, ?> map) {
             for (Object value : map.values()) {
-                collectInto(value, names);
+                collectInto(ctx, value, names);
             }
             return;
         }
         if (node instanceof List<?> list) {
             for (Object value : list) {
-                collectInto(value, names);
+                collectInto(ctx, value, names);
             }
         }
     }
 
-    private static String substituteString(String text, Map<String, String> arguments, String path) {
+    private static String substituteString(
+            ParseContext ctx,
+            String text,
+            Map<String, String> arguments,
+            String path
+    ) {
         Matcher matcher = PLACEHOLDER.matcher(text);
         StringBuilder out = new StringBuilder();
         int last = 0;
+        boolean failed = false;
         while (matcher.find()) {
             String name = matcher.group(1);
             if (name == null || name.isBlank() || !arguments.containsKey(name)) {
-                throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Unresolved fragment placeholder ${" + name + "} at " + path);
+                ctx.fail(DiagnosticCode.REF_FRAGMENT, path, "Unresolved fragment placeholder ${" + name + "} at " + path);
+                failed = true;
+                continue;
             }
             out.append(text, last, matcher.start());
             out.append(arguments.get(name));
             last = matcher.end();
         }
+        if (failed) {
+            return text;
+        }
         out.append(text, last, text.length());
         String result = out.toString();
         if (result.contains("${")) {
-            throw ScenarioParseException.of(DiagnosticCode.REF_FRAGMENT, path, "Unresolved fragment placeholder remaining at " + path + ": " + result);
+            ctx.fail(DiagnosticCode.REF_FRAGMENT, path, "Unresolved fragment placeholder remaining at " + path + ": " + result);
+            return result;
         }
         return result;
     }
