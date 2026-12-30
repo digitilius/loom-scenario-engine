@@ -98,7 +98,7 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 
 - [CURRENT] `set`, `setStep`, `setScenario`, `setSession`, `unset`, `withToast`, `withSticker` return a new result and are no-ops on `FAIL` (a failure shows exactly one toast). `withLocal`/`withGlobal` [REMOVED], no aliases (`setScenario` / `setSession` replace them).
 - [CURRENT] `ctx.call(id)` returns `CallBuilder`, not `ControllerResult`. `with(k, v)` / `with(map)` seed the child's `scenario` scope; `toResult()` builds the result. A method declared `ControllerResult` must call `toResult()`. The dispatcher does that when the method is declared `CallBuilder`.
-- [TARGET] `step`/`scenario` writes on `complete`/`exit` throw; return data only via `complete(map)`.
+- [CURRENT] `step`/`scenario` writes on `complete`/`exit` throw `ScenarioRuntimeException`; return data only via `complete(map)`.
 - Feedback is emitted only after a successful `invoke`. A result toast overrides the YAML `toast`. [CURRENT]
 - `fail(msg, cause)` exists only as `ControllerResult.fail`. [CURRENT]
 
@@ -108,9 +108,9 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 
 ### Context scopes
 
-[CURRENT] The engine stores `step`, `scenario`, and `session`. `ContextKey.step` / `scenario` / `session` declare a name, type, and scope. Use `setSession` / `setScenario` / `setStep` for writes. YAML `details.globalTarget` is **deprecated** (`forRemoval = false`) but supported; prefer `details.as` (both `as` and `globalTarget` on one block are a load error). `@ScenarioController(returns = {...})` is enforced on `complete(data)` (empty `{}` or `generic = true` keeps an open contract). Items that the code does not do yet stay [TARGET] in the surrounding sections (writes that throw on a frame being removed, `globalTarget` rejected at load in 2.1).
+[CURRENT] The engine stores `step`, `scenario`, and `session`. `ContextKey.step` / `scenario` / `session` declare a name, type, and scope. Use `setSession` / `setScenario` / `setStep` for writes. YAML `details.globalTarget` is rejected at load; use `details.as`. `@ScenarioController(returns = {...})` is enforced on `complete(data)` (empty `{}` or `generic = true` keeps an open contract).
 
-[TARGET] Model of spec §14 (Camunda-style; see spec §14 and `docs/scenario-dsl.md`).
+[CURRENT] Model of spec §14 (see spec §14 and `docs/scenario-dsl.md`).
 - **`step`**: the current screen. From entering the step until leaving it; survives a call and the return. Tab, filter, page key, `__ui.visible.*`.
 - **`scenario`**: the frame (one pass). Input values, drafts, the current object received via `in`/`as`. Default for `set` on a new key.
 - **`session`**: user, role, family, settings. NEVER the current object (`task.id`) or drafts.
@@ -123,8 +123,7 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 
 ### Loaders
 
-- [CURRENT] `LoaderContext(scenarioId, stepId, context, adapter)` where `context` is read-only `step → scenario → session`. Return a `Map`; `null` means empty. The loader runs on each render (memoized per dispatch); the result is a non-persisted overlay invisible to handlers.
-- [TARGET] The loader runs on every render, memoized per dispatch. Its result is a non-persisted overlay that handlers do NOT see. Keys equal to `target`, `<target>.entities` or starting with `__ui.` are dropped. An exception gives a generic toast plus a log entry. There is no reload. Inherited header rows read their ancestor's overlay, so an ancestor's calling-step loader also runs during a child render.
+- [CURRENT] `LoaderContext(scenarioId, stepId, context, adapter)` where `context` is read-only `step → scenario → session`. Return a `Map`; `null` means empty. The loader runs on each render (memoized per dispatch); the result is a non-persisted overlay invisible to handlers. Keys equal to `input.target`, `<target>.entities`, or starting with `__ui.` are dropped. Loader failure shows the generic error toast. Inherited header rows read their ancestor's overlay; the ancestor's loader may run again while a child renders.
 - Write loaders that are correct under both: pure and idempotent, returning display keys only. Handlers must never depend on loader keys. Keep view parameters (tab, filter, page) in context keys written by handlers.
 
 ### Commit value parameter [CURRENT]
@@ -137,22 +136,21 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 | `boolean` | `Boolean` | | |
 
 - Exactly one value parameter, plus any binding-table types. Bootstrap and hot deploy reject a missing, extra or mistyped value parameter, and a value-parameter action used by `invoke`. The engine does not write `target`. The handler gets only the value, never text entities.
-- [CURRENT] A value parameter fails bootstrap today (`unsupported parameter type`). The engine writes the value to `target` and then calls `@Action` with no value. Until the engine catches up, use `ControllerResult apply(ControllerContext ctx)` and read `ctx.get("<target>")`.
 
-### Errors
+### Errors [CURRENT]
 
-| Source | [CURRENT] | [TARGET] |
-|--------|-----------|----------|
-| `fail(msg)` | Global `error.message` = `msg`; no toast | Error toast with `msg` as literal text (not a key) |
-| Handler exception | `fail("Handler X#m failed: …")`; cause not logged | Generic toast; logged with cause |
-| `Error` / inaccessible handler | Propagates | Propagates |
-| Unknown action | `fail("unknown action: <name>")` | Generic toast; logged |
+| Source | Effect |
+|--------|--------|
+| `fail(msg)` | Error toast with `msg` as literal text (not a message key) |
+| Handler exception | Generic toast (`scenario.error.generic`); cause via `ScenarioDiagnostics.onFailure` |
+| `Error` / inaccessible handler | Propagates |
+| Unknown action | Generic toast; not shown to the user |
 
-Use `fail(msg)` with a user-safe message for expected business errors. Throw only for bugs, and never put exception text into `msg`. Do not build new screens on `error.message`. [TARGET] The generic toast uses the key `scenario.error.generic` (fallback `Something went wrong. Please try again.`); localise it in the host message source.
+Use `fail(msg)` with a user-safe message for expected business errors. Throw only for bugs, and never put exception text into `msg`. The engine does not write `error.message`. Localise `scenario.error.generic` in the host message source (fallback `Something went wrong. Please try again.`).
 
 ### Gotchas (current engine)
 
-- **Context (today):** two scopes; `null` patch values throw; keys can't be deleted; local patches on `complete`/`exit` are lost; a return re-enters the step (enter hook runs again, a `call` step without `next` reopens the child). Write code that the 2.1 model keeps correct.
+- **Session initializer SPI** (`SessionInitializer` in API §7.5) is [TARGET]: not on the engine yet; seed `session` in `@OnStepEnter` or the host store for now.
 - **Loaders on superclasses or interfaces are not found**, which gives `Load not found`. Annotate the concrete class.
 - Commit-result toast/sticker is applied as for `invoke`. Enter-hook feedback is still dropped; confirm via the next step's text instead.
 - **A `ChoiceProvider` behind a Spring proxy** (`@Transactional`, AOP) may break bootstrap with an NPE, because `@ChoiceSource` is not `@Inherited`. Keep providers unproxied and delegate to a transactional service.
@@ -308,9 +306,9 @@ ControllerResult onView(ControllerContext ctx) {
 }
 ```
 
-Precedence: `__ui.visible.<id>` > `visibleWhen` > `visible`. [TARGET] Declaring both `visible` and `visibleWhen` on one element is a load error (Q6); the schema rejects it.
+Precedence: `__ui.visible.<id>` > `visibleWhen` > `visible`. [CURRENT] Declaring both `visible` and `visibleWhen` on one element is a load error (Q6); the parser rejects it.
 
-### Toasts and errors [TARGET]
+### Toasts and errors [CURRENT]
 
 ```yaml
 id: save-demo
