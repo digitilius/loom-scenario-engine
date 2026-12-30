@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -109,11 +110,12 @@ class StepAdvanceEngineTest {
         stack.push(new ScenarioInstance("edit", "title", new HashMap<>(Map.of("task.titleDraft", "keep")), null));
         stack.top().markEnterExecuted();
 
-        transition(registry, handlers).advanceAfterInput(stack, null, "typed");
+        FrameFeedback feedback = transition(registry, handlers).advanceAfterInput(stack, null, "typed");
 
         assertEquals("title", stack.top().stepId());
         assertEquals("keep", stack.top().context().get("task.titleDraft"));
-        assertEquals("nope", stack.globalContext().get("error.message"));
+        assertEquals("nope", feedback.toast().message().text());
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     private static ScenarioTransitionAlgorithm transition(

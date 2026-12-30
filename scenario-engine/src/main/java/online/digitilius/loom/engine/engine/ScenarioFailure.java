@@ -21,7 +21,7 @@ package online.digitilius.loom.engine.engine;
  *
  * <p>The throwable is not persisted. {@code failMessage} is the internal detail
  * (handler method, unknown action name, validation key), not necessarily the
- * text written to {@code error.message}.</p>
+ * text shown in the error toast.</p>
  */
 public record ScenarioFailure(
         Kind kind,

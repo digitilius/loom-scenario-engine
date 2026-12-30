@@ -55,6 +55,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -130,7 +131,7 @@ class StepLoadEngineTest {
         assertTrue(hasInlineGenericError(render));
         assertTrue(render.effects().stream().noneMatch(e -> e instanceof HostEffect.BubbleToast));
         assertEquals(ScenarioFailure.Kind.LOADER, diagnostics.failures.get(0).kind());
-        assertNull(stack.globalContext().get("error.message"));
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     @Test
