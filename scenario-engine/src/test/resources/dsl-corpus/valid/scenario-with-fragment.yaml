@@ -1,0 +1,8 @@
+id: with-nav
+start: main
+steps:
+  main:
+    body: []
+    actions:
+      - fragment:
+          name: nav.cancel

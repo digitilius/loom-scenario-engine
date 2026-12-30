@@ -1,0 +1,11 @@
+id: flags
+start: ask
+steps:
+  ask:
+    body:
+      - row:
+          - field:
+              source: user.agree
+              boolean:
+                yes: field.yes
+                no: field.no

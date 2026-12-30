@@ -1,0 +1,2 @@
+schema=exempt
+reason=minLength must be less than or equal to maxLength; parser checks at load (schema-notes §3).

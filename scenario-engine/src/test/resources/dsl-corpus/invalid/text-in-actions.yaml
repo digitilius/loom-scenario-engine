@@ -1,0 +1,8 @@
+id: text-action
+start: main
+steps:
+  main:
+    body: []
+    actions:
+      - row:
+          - text: "not allowed here"

@@ -1,0 +1,15 @@
+id: quizbad
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - quiz:
+              target: quiz.answer
+              textKey: q
+              correct: 3
+              options:
+                - value: a
+                  text: A
+                - value: b
+                  text: B

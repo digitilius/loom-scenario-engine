@@ -28,6 +28,8 @@ dependencies {
     testImplementation platform(libs.junit.bom)
     testImplementation libs.junit.jupiter
     testImplementation libs.spring.test
+    testImplementation libs.json.schema.validator
+    testImplementation libs.jackson2.databind
     testRuntimeOnly libs.junit.platform.launcher
 }
 

@@ -1,0 +1,8 @@
+fragments:
+  nav.cancel:
+    actions:
+      - row:
+          - button:
+              textKey: nav.cancel
+              action:
+                type: cancel

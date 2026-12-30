@@ -1,0 +1,11 @@
+id: legacy-vw
+start: main
+steps:
+  main:
+    body:
+      - row:
+          visibleWhen:
+            key: user.name
+            filled: true
+          items:
+            - text: "x"

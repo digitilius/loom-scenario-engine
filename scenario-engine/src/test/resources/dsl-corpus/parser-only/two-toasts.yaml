@@ -1,0 +1,11 @@
+id: twotoasts
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - toast:
+              slot: a
+      - row:
+          - toast:
+              slot: b

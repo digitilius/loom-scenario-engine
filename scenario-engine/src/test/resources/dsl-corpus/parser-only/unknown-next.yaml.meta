@@ -1,0 +1,2 @@
+schema=exempt
+reason=step next reference is validated against sibling steps at load time (schema-notes §3).

@@ -1,0 +1,11 @@
+id: both-visible
+start: main
+steps:
+  main:
+    body:
+      - row:
+          visible: true
+          visibleWhen:
+            filled: user.name
+          items:
+            - text: "x"

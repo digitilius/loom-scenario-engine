@@ -1,0 +1,12 @@
+id: badgoto
+start: main
+steps:
+  main:
+    body: []
+    actions:
+      - row:
+          - button:
+              text: Go
+              action:
+                type: goto
+                step: nowhere

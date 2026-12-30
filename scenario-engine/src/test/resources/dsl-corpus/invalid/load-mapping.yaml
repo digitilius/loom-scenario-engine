@@ -1,0 +1,10 @@
+id: loadmap
+start: main
+steps:
+  main:
+    load:
+      name: badge
+      scope: step
+    body:
+      - row:
+          - text: "x"

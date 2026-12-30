@@ -1,0 +1,24 @@
+id: pages
+start: list
+steps:
+  list:
+    body: []
+    input:
+      type: choice
+      target: item.id
+      source:
+        options:
+          - value: "1"
+            text: One
+          - value: "2"
+            text: Two
+      pagination:
+        page: choice.page
+        first:
+          textKey: page.first
+        prev:
+          textKey: nav.prev
+        next:
+          textKey: nav.next
+        last:
+          textKey: page.last

@@ -1,0 +1,6 @@
+id: clear
+start: main
+steps:
+  main:
+    clear: stash
+    body: []

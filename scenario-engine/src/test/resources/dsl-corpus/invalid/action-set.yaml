@@ -1,0 +1,13 @@
+id: set-action
+start: main
+steps:
+  main:
+    body: []
+    actions:
+      - row:
+          - button:
+              text: Patch
+              action:
+                type: set
+                patch:
+                  key: value

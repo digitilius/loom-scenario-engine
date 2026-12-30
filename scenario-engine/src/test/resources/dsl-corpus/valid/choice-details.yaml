@@ -1,0 +1,19 @@
+id: chooser
+start: list
+steps:
+  list:
+    body: []
+    input:
+      type: choice
+      target: item.id
+      source:
+        options:
+          - value: a
+            text: A
+          - value: b
+            text: B
+      details:
+        scenario: item-detail
+        as: selected
+        in:
+          - parent.ctx

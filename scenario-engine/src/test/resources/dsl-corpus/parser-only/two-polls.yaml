@@ -1,0 +1,19 @@
+id: twopolls
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - poll:
+              target: p1
+              textKey: q1
+              options:
+                - value: a
+                  text: A
+      - row:
+          - poll:
+              target: p2
+              textKey: q2
+              options:
+                - value: b
+                  text: B

@@ -1,0 +1,2 @@
+schema=exempt
+reason=start must name a steps key; cross-sibling reference (schema-notes §3).

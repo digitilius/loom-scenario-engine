@@ -1,0 +1,6 @@
+id: badnext
+start: main
+steps:
+  main:
+    next: nowhere
+    body: []

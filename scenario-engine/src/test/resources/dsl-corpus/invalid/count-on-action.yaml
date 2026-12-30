@@ -1,0 +1,13 @@
+id: count
+start: main
+steps:
+  main:
+    body: []
+    actions:
+      - row:
+          - button:
+              text: Open
+              action:
+                type: scenario
+                id: child
+                count: true

@@ -1,0 +1,13 @@
+id: badbounds
+start: main
+steps:
+  main:
+    body: []
+    input:
+      type: text
+      target: form.note
+      prompt:
+        text: Note
+      validation:
+        minLength: 10
+        maxLength: 2
