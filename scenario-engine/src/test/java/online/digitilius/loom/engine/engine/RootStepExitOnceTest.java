@@ -36,6 +36,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * Leaving the last frame is one operation, so {@code @OnStepExit} and its side effects must run
@@ -90,13 +91,14 @@ class RootStepExitOnceTest {
         ScenarioRegistry registry = loadRegistry(tempDir);
         ScenarioStack stack = rootFrame();
 
-        transitionAlgorithm(registry, controller)
-                .apply(stack, ControllerResult.complete(), null);
+        FrameFeedback feedback = transitionAlgorithm(registry, controller)
+                .applyReturningFeedback(stack, ControllerResult.complete(), null);
 
         assertEquals(1, controller.exits);
         assertEquals("demo", stack.top().scenarioId());
         assertEquals("a", stack.top().stepId());
-        assertEquals("not now", stack.globalContext().get("error.message"));
+        assertEquals("not now", feedback.toast().message().text());
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     private static ScenarioStack rootFrame() {

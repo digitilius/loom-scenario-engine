@@ -17,6 +17,7 @@
 package online.digitilius.loom.engine.engine;
 
 import online.digitilius.loom.engine.annotation.Action;
+import online.digitilius.loom.engine.annotation.OnStepEnter;
 import online.digitilius.loom.engine.annotation.OnStepExit;
 import online.digitilius.loom.engine.bootstrap.ScenarioHandlerIndexBuilder;
 import online.digitilius.loom.engine.choice.ChoiceProviderRegistry;
@@ -26,14 +27,17 @@ import online.digitilius.loom.engine.controller.ScenarioControllerDispatcher;
 import online.digitilius.loom.engine.i18n.ScenarioMessageResolver;
 import online.digitilius.loom.engine.i18n.ScenarioRenderContext;
 import online.digitilius.loom.engine.input.InputParserRegistry;
+import online.digitilius.loom.engine.model.RenderTextBlock;
 import online.digitilius.loom.engine.model.ScenarioInstance;
 import online.digitilius.loom.engine.model.ScenarioStack;
+import online.digitilius.loom.engine.model.Toast;
 import online.digitilius.loom.engine.model.action.InvokeAction;
 import online.digitilius.loom.engine.parse.ScenarioDirectoryLoader;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.registry.ScenarioHandlerRegistry;
 import online.digitilius.loom.engine.store.InMemoryScenarioStore;
 import online.digitilius.loom.engine.validation.InputValidatorRegistry;
+import online.digitilius.loom.engine.validation.ValidationErrorKeys;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -49,6 +53,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,17 +61,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ScenarioFailureReportingTest {
 
     @Test
-    void handlerExceptionUsesSafeUiTextAndKeepsCauseForDiagnostics(@TempDir Path tempDir) throws IOException {
+    void handlerExceptionUsesGenericToastAndKeepsCauseForDiagnostics(@TempDir Path tempDir) throws IOException {
         writeHome(tempDir);
         RecordingDiagnostics diagnostics = new RecordingDiagnostics();
         InMemoryScenarioStore store = new InMemoryScenarioStore();
         ScenarioEngine engine = engine(tempDir, store, new ThrowingController(), diagnostics, null);
 
-        engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("explode")));
+        EngineResult result = engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("explode")));
 
-        assertEquals(
-                ScenarioEngine.HANDLER_FAILED_MESSAGE,
-                store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, ScenarioEngine.GENERIC_ERROR_MESSAGE);
+        assertNoErrorMessage(store);
         assertEquals(1, diagnostics.failures.size());
         ScenarioFailure failure = diagnostics.failures.get(0);
         assertEquals(ScenarioFailure.Kind.HANDLER, failure.kind());
@@ -77,68 +81,82 @@ class ScenarioFailureReportingTest {
     }
 
     @Test
-    void unknownActionUsesSafeUiText(@TempDir Path tempDir) throws IOException {
+    void unknownActionUsesGenericToast(@TempDir Path tempDir) throws IOException {
         writeHome(tempDir);
         RecordingDiagnostics diagnostics = new RecordingDiagnostics();
         InMemoryScenarioStore store = new InMemoryScenarioStore();
         ScenarioEngine engine = engine(tempDir, store, new Object(), diagnostics, null);
 
-        engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("missing")));
+        EngineResult result = engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("missing")));
 
-        assertEquals(
-                ScenarioEngine.UNKNOWN_ACTION_MESSAGE,
-                store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, ScenarioEngine.GENERIC_ERROR_MESSAGE);
+        assertNoErrorMessage(store);
         assertEquals(ScenarioFailure.Kind.UNKNOWN_ACTION, diagnostics.failures.get(0).kind());
         assertTrue(diagnostics.failures.get(0).failMessage().contains("missing"));
         assertNull(diagnostics.failures.get(0).cause());
     }
 
     @Test
-    void businessFailKeepsHostMessage(@TempDir Path tempDir) throws IOException {
+    void businessFailShowsHostMessageAsToast(@TempDir Path tempDir) throws IOException {
         writeHome(tempDir);
         RecordingDiagnostics diagnostics = new RecordingDiagnostics();
         InMemoryScenarioStore store = new InMemoryScenarioStore();
         ScenarioEngine engine = engine(tempDir, store, new BusinessFailController(), diagnostics, null);
 
-        engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("reject")));
+        EngineResult result = engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("reject")));
 
-        assertEquals("not today", store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, "not today");
+        assertNoErrorMessage(store);
         assertEquals(ScenarioFailure.Kind.BUSINESS, diagnostics.failures.get(0).kind());
         assertNull(diagnostics.failures.get(0).cause());
     }
 
     @Test
-    void explicitFailWithCauseKeepsHostMessage(@TempDir Path tempDir) throws IOException {
+    void explicitFailWithCauseShowsHostMessageAsToast(@TempDir Path tempDir) throws IOException {
         writeHome(tempDir);
         RecordingDiagnostics diagnostics = new RecordingDiagnostics();
         InMemoryScenarioStore store = new InMemoryScenarioStore();
         ScenarioEngine engine = engine(tempDir, store, new CausedFailController(), diagnostics, null);
 
-        engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("reject")));
+        EngineResult result = engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("reject")));
 
-        assertEquals("shown to user", store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, "shown to user");
+        assertNoErrorMessage(store);
         ScenarioFailure failure = diagnostics.failures.get(0);
         assertEquals(ScenarioFailure.Kind.BUSINESS, failure.kind());
         assertEquals("backend", failure.cause().getMessage());
     }
 
     @Test
-    void parseFailureIsReported(@TempDir Path tempDir) throws IOException {
+    void parseFailureShowsErrorToast(@TempDir Path tempDir) throws IOException {
         writeNumber(tempDir);
         RecordingDiagnostics diagnostics = new RecordingDiagnostics();
         InMemoryScenarioStore store = storeOn("amount", "enter");
         ScenarioEngine engine = engine(tempDir, store, new Object(), diagnostics, null);
 
-        engine.dispatch(new InputEvent.TextInput("not-a-number"));
+        EngineResult result = engine.dispatch(new InputEvent.TextInput("not-a-number"));
 
-        assertEquals(
-                ScenarioEngine.PARSE_ERROR_MESSAGE,
-                store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, ScenarioEngine.PARSE_ERROR_MESSAGE);
+        assertNoErrorMessage(store);
         assertEquals(ScenarioFailure.Kind.PARSE, diagnostics.failures.get(0).kind());
     }
 
     @Test
-    void exitVetoIsReportedAsBusinessFail(@TempDir Path tempDir) throws Exception {
+    void validationFailureShowsErrorToast(@TempDir Path tempDir) throws IOException {
+        writeValidatedText(tempDir);
+        RecordingDiagnostics diagnostics = new RecordingDiagnostics();
+        InMemoryScenarioStore store = storeOn("note", "enter");
+        ScenarioEngine engine = engine(tempDir, store, new Object(), diagnostics, null);
+
+        EngineResult result = engine.dispatch(new InputEvent.TextInput("too-long-value"));
+
+        assertErrorToast(result, ValidationErrorKeys.TEXT_MAX_LENGTH);
+        assertNoErrorMessage(store);
+        assertEquals(ScenarioFailure.Kind.VALIDATION, diagnostics.failures.get(0).kind());
+    }
+
+    @Test
+    void exitVetoShowsErrorToast(@TempDir Path tempDir) throws Exception {
         writeHome(tempDir);
         Files.writeString(tempDir.resolve("scenario-demo.yaml"), """
                 id: demo
@@ -157,30 +175,63 @@ class ScenarioFailureReportingTest {
         handlers.freeze();
         ScenarioStack stack = new ScenarioStack();
         stack.push(new ScenarioInstance("demo", "a", Map.of(), null));
+        stack.top().markEnterExecuted();
 
-        new ScenarioTransitionAlgorithm(
+        FrameFeedback feedback = new ScenarioTransitionAlgorithm(
                 registry,
                 new NavigationExecutor(),
                 ScenarioControllerDispatcher.forTesting(handlers),
                 diagnostics)
-                .apply(stack, ControllerResult.gotoStep("b"), null);
+                .applyReturningFeedback(stack, ControllerResult.gotoStep("b"), null);
 
-        assertEquals("stay", stack.globalContext().get("error.message"));
+        assertEquals("stay", feedback.toast().message().text());
+        assertEquals(Toast.Type.ERROR, feedback.toast().type());
         assertEquals("a", stack.top().stepId());
+        assertFalse(stack.sessionContext().containsKey("error.message"));
         assertEquals(ScenarioFailure.Kind.BUSINESS, diagnostics.failures.get(0).kind());
     }
 
     @Test
-    void handlerFailureResolvesLocalizedUiKey(@TempDir Path tempDir) throws IOException {
+    void handlerFailureResolvesLocalizedGenericKey(@TempDir Path tempDir) throws IOException {
         writeHome(tempDir);
         RecordingDiagnostics diagnostics = new RecordingDiagnostics();
         InMemoryScenarioStore store = new InMemoryScenarioStore();
         ScenarioEngine engine = engine(tempDir, store, new ThrowingController(), diagnostics, localized());
 
-        engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("explode")));
+        EngineResult result = engine.dispatch(new InputEvent.CallbackInput(new InvokeAction("explode")));
 
-        assertEquals("Сбой", store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, "Сбой");
+        assertNoErrorMessage(store);
         assertInstanceOf(IllegalStateException.class, diagnostics.failures.get(0).cause());
+    }
+
+    @Test
+    void enterFailShowsErrorToastAndKeepsRootOnTheStep(@TempDir Path tempDir) throws IOException {
+        writeHome(tempDir);
+        RecordingDiagnostics diagnostics = new RecordingDiagnostics();
+        InMemoryScenarioStore store = new InMemoryScenarioStore();
+        ScenarioEngine engine = engine(tempDir, store, new EnterFailController(), diagnostics, null);
+
+        EngineResult result = engine.dispatch(new InputEvent.SystemEvent.Render());
+
+        assertErrorToast(result, "blocked");
+        assertNoErrorMessage(store);
+        assertEquals("main", store.find("user-1").orElseThrow().top().stepId());
+        assertEquals(ScenarioFailure.Kind.BUSINESS, diagnostics.failures.get(0).kind());
+    }
+
+    private static void assertErrorToast(EngineResult result, String text) {
+        EngineResult.Render render = assertInstanceOf(EngineResult.Render.class, result);
+        assertTrue(
+                render.model().textBlocks().stream().anyMatch(block ->
+                        block instanceof RenderTextBlock.Quote quote && text.equals(quote.text())),
+                () -> "expected error toast quote '" + text + "' in " + render.model().textBlocks());
+    }
+
+    private static void assertNoErrorMessage(InMemoryScenarioStore store) {
+        ScenarioStack stack = store.find("user-1").orElseThrow();
+        assertNull(stack.sessionContext().get("error.message"));
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     private static void writeHome(Path tempDir) throws IOException {
@@ -206,6 +257,21 @@ class ScenarioFailureReportingTest {
                 """);
     }
 
+    private static void writeValidatedText(Path tempDir) throws IOException {
+        Files.writeString(tempDir.resolve("scenario-note.yaml"), """
+                id: note
+                start: enter
+                steps:
+                  enter:
+                    body: []
+                    input:
+                      type: text
+                      target: order.note
+                      validation:
+                        maxLength: 4
+                """);
+    }
+
     private static InMemoryScenarioStore storeOn(String scenarioId, String stepId) {
         InMemoryScenarioStore store = new InMemoryScenarioStore();
         ScenarioStack stack = new ScenarioStack();
@@ -223,7 +289,10 @@ class ScenarioFailureReportingTest {
     ) throws IOException {
         ScenarioRegistry registry = loadRegistry(tempDir);
         ScenarioHandlerRegistry handlers = new ScenarioHandlerRegistry();
-        ScenarioHandlerIndexBuilder.build(handlers, Map.of("home", controller, "amount", controller));
+        ScenarioHandlerIndexBuilder.build(handlers, Map.of(
+                "home", controller,
+                "amount", controller,
+                "note", controller));
         handlers.freeze();
         ChoiceProviderRegistry providers = new ChoiceProviderRegistry();
         providers.freeze();
@@ -270,7 +339,7 @@ class ScenarioFailureReportingTest {
 
             @Override
             public ScenarioMessageResolver messages() {
-                return (key, locale) -> ScenarioEngine.HANDLER_FAILED_MESSAGE_KEY.equals(key)
+                return (key, locale) -> ScenarioEngine.GENERIC_ERROR_MESSAGE_KEY.equals(key)
                         ? "Сбой"
                         : key;
             }
@@ -337,6 +406,13 @@ class ScenarioFailureReportingTest {
         @OnStepExit("a")
         ControllerResult exit() {
             return ControllerResult.fail("stay");
+        }
+    }
+
+    static final class EnterFailController {
+        @OnStepEnter("main")
+        ControllerResult enter() {
+            return ControllerResult.fail("blocked");
         }
     }
 }

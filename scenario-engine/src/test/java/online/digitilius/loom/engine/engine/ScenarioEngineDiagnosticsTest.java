@@ -22,6 +22,7 @@ import online.digitilius.loom.engine.controller.ScenarioControllerDispatcher;
 import online.digitilius.loom.engine.i18n.ScenarioMessageResolver;
 import online.digitilius.loom.engine.i18n.ScenarioRenderContext;
 import online.digitilius.loom.engine.input.InputParserRegistry;
+import online.digitilius.loom.engine.model.RenderTextBlock;
 import online.digitilius.loom.engine.model.ScenarioInstance;
 import online.digitilius.loom.engine.model.ScenarioStack;
 import online.digitilius.loom.engine.parse.ScenarioDirectoryLoader;
@@ -44,8 +45,9 @@ import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -73,11 +75,10 @@ class ScenarioEngineDiagnosticsTest {
         InMemoryScenarioStore store = store("amount", "enter");
         ScenarioEngine engine = engine(registry, store, localizedContext());
 
-        engine.dispatch(new InputEvent.TextInput("not-a-number"));
+        EngineResult result = engine.dispatch(new InputEvent.TextInput("not-a-number"));
 
-        assertEquals(
-                "Неверный ввод",
-                store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, "Неверный ввод");
+        assertNoErrorMessage(store);
     }
 
     @Test
@@ -87,11 +88,10 @@ class ScenarioEngineDiagnosticsTest {
         InMemoryScenarioStore store = store("amount", "enter");
         ScenarioEngine engine = engine(registry, store, null);
 
-        engine.dispatch(new InputEvent.TextInput("not-a-number"));
+        EngineResult result = engine.dispatch(new InputEvent.TextInput("not-a-number"));
 
-        assertEquals(
-                ScenarioEngine.PARSE_ERROR_MESSAGE,
-                store.find("user-1").orElseThrow().globalContext().get("error.message"));
+        assertErrorToast(result, ScenarioEngine.PARSE_ERROR_MESSAGE);
+        assertNoErrorMessage(store);
     }
 
     @Test
@@ -104,6 +104,20 @@ class ScenarioEngineDiagnosticsTest {
 
         assertDoesNotThrow(() -> engine.run(renderer));
         assertTrue(renderer.output().contains("MODE:INPUT"), renderer.output());
+    }
+
+    private static void assertErrorToast(EngineResult result, String text) {
+        EngineResult.Render render = assertInstanceOf(EngineResult.Render.class, result);
+        assertTrue(
+                render.model().textBlocks().stream().anyMatch(block ->
+                        block instanceof RenderTextBlock.Quote quote && text.equals(quote.text())),
+                () -> "expected error toast quote '" + text + "' in " + render.model().textBlocks());
+    }
+
+    private static void assertNoErrorMessage(InMemoryScenarioStore store) {
+        ScenarioStack stack = store.find("user-1").orElseThrow();
+        assertNull(stack.sessionContext().get("error.message"));
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     private static InMemoryScenarioStore store(String scenarioId, String stepId) {

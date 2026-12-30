@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -118,15 +119,16 @@ class StepExitContractTest {
         ScenarioStack stack = new ScenarioStack();
         stack.push(new ScenarioInstance("demo", "a", Map.of(), null));
 
-        new ScenarioTransitionAlgorithm(
+        FrameFeedback feedback = new ScenarioTransitionAlgorithm(
                 registry,
                 new NavigationExecutor(),
                 ScenarioControllerDispatcher.forTesting(handlers))
-                .apply(stack, ControllerResult.gotoStep("b"), null);
+                .applyReturningFeedback(stack, ControllerResult.gotoStep("b"), null);
 
         assertTrue(stub.invoked.get(), "exit handler should run");
         assertEquals("a", stack.top().stepId(), "fail() from @OnStepExit must veto the transition");
-        assertEquals("not so fast", stack.globalContext().get("error.message"));
+        assertEquals("not so fast", feedback.toast().message().text());
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     public static final class ExitStub {

@@ -30,6 +30,8 @@ import online.digitilius.loom.engine.model.ScenarioInputType;
 import online.digitilius.loom.engine.model.ScenarioInstance;
 import online.digitilius.loom.engine.model.ScenarioStack;
 import online.digitilius.loom.engine.model.ScenarioStep;
+import online.digitilius.loom.engine.model.Toast;
+import online.digitilius.loom.engine.model.dsl.ResolvableText;
 import online.digitilius.loom.engine.model.action.CancelAction;
 import online.digitilius.loom.engine.model.action.ExitAction;
 import online.digitilius.loom.engine.model.action.GotoAction;
@@ -124,11 +126,11 @@ public class ScenarioTransitionAlgorithm {
         this.controllerRegistry = controllerRegistry;
     }
 
-    public void bootstrapEnter(ScenarioStack stack, ScenarioAdapterContext adapterContext) {
+    public FrameFeedback bootstrapEnter(ScenarioStack stack, ScenarioAdapterContext adapterContext) {
         if (stack.isEmpty()) {
-            return;
+            return FrameFeedback.NONE;
         }
-        enterCurrentStepIfNeeded(stack, adapterContext);
+        return enterCurrentStepIfNeeded(stack, adapterContext);
     }
 
     public void apply(ScenarioStack stack, ControllerResult result, ScenarioAdapterContext adapterContext) {
@@ -150,8 +152,7 @@ public class ScenarioTransitionAlgorithm {
             int depth
     ) {
         if (result.kind() == ControllerResult.Kind.FAIL) {
-            applyControllerFail(stack, result, adapterContext);
-            return FrameFeedback.NONE;
+            return applyControllerFail(stack, result, adapterContext);
         }
         List<ContextMutation> resolved = result.hasPatch()
                 ? contextWriter.resolve(stack, result)
@@ -246,7 +247,7 @@ public class ScenarioTransitionAlgorithm {
         ControllerResult actionResult = dispatcher.onAction(action, context);
         FrameFeedback applied = applyReturningFeedback(stack, actionResult, adapterContext);
         if (actionResult.kind() == ControllerResult.Kind.FAIL) {
-            return FrameFeedback.NONE;
+            return applied;
         }
         return FrameFeedback.overlay(applied, FrameFeedback.merge(ControllerResult.stay(), invokeAction));
     }
@@ -266,8 +267,9 @@ public class ScenarioTransitionAlgorithm {
         ScenarioInstance top = stack.top();
         requireStep(top.scenarioId(), stepId);
         if (!stepId.equals(top.stepId())) {
-            if (exitCurrentStepVetoed(stack, adapterContext)) {
-                return FrameFeedback.NONE;
+            Optional<FrameFeedback> veto = exitCurrentStepVeto(stack, adapterContext);
+            if (veto.isPresent()) {
+                return veto.get();
             }
             contextWriter.applyNonStepResolved(stack, writes);
             navigationExecutor.gotoStep(stack, stepId);
@@ -319,16 +321,18 @@ public class ScenarioTransitionAlgorithm {
                                              List<ContextMutation> writes) {
         validateDeclaredReturns(stack.top().scenarioId(), data);
         if (stack.size() <= 1) {
-            if (exitCurrentStepVetoed(stack, adapterContext)) {
-                return FrameFeedback.NONE;
+            Optional<FrameFeedback> veto = exitCurrentStepVeto(stack, adapterContext);
+            if (veto.isPresent()) {
+                return veto.get();
             }
             applyLeavingWrites(stack, writes);
             return cancelToHome(stack, adapterContext, depth);
         }
         ScenarioInstance child = stack.top();
         String from = child.scenarioId();
-        if (exitCurrentStepVetoed(stack, adapterContext)) {
-            return FrameFeedback.NONE;
+        Optional<FrameFeedback> veto = exitCurrentStepVeto(stack, adapterContext);
+        if (veto.isPresent()) {
+            return veto.get();
         }
         applyLeavingWrites(stack, writes);
         navigationExecutor.complete(stack);
@@ -339,8 +343,9 @@ public class ScenarioTransitionAlgorithm {
                                          ScenarioAdapterContext adapterContext,
                                          int depth,
                                          List<ContextMutation> writes) {
-        if (exitCurrentStepVetoed(stack, adapterContext)) {
-            return FrameFeedback.NONE;
+        Optional<FrameFeedback> veto = exitCurrentStepVeto(stack, adapterContext);
+        if (veto.isPresent()) {
+            return veto.get();
         }
         if (stack.size() <= 1) {
             if (adapterContext.runtimeContext().dismissOnRootExit()) {
@@ -371,8 +376,9 @@ public class ScenarioTransitionAlgorithm {
     }
 
     private FrameFeedback transitionCancel(ScenarioStack stack, ScenarioAdapterContext adapterContext, int depth) {
-        if (exitCurrentStepVetoed(stack, adapterContext)) {
-            return FrameFeedback.NONE;
+        Optional<FrameFeedback> veto = exitCurrentStepVeto(stack, adapterContext);
+        if (veto.isPresent()) {
+            return veto.get();
         }
         return cancelToHome(stack, adapterContext, depth);
     }
@@ -500,9 +506,9 @@ public class ScenarioTransitionAlgorithm {
     /**
      * Runs {@code @OnStepExit} for the current step.
      *
-     * @return {@code true} when the handler failed and the caller must keep the user on this step
+     * @return the error toast when the handler failed and the caller must keep the user on this step
      */
-    private boolean exitCurrentStepVetoed(ScenarioStack stack, ScenarioAdapterContext adapterContext) {
+    private Optional<FrameFeedback> exitCurrentStepVeto(ScenarioStack stack, ScenarioAdapterContext adapterContext) {
         ScenarioInstance top = stack.top();
         ControllerContext context = ScenarioControllerDispatcher.immutableContext(
                 top.scenarioId(),
@@ -514,17 +520,16 @@ public class ScenarioTransitionAlgorithm {
         );
         ControllerResult exitResult = dispatcher.onStepExit(context);
         if (exitResult.kind() == ControllerResult.Kind.FAIL) {
-            applyControllerFail(stack, exitResult, adapterContext);
-            return true;
+            return Optional.of(applyControllerFail(stack, exitResult, adapterContext));
         }
         if (exitResult.hasPatch()) {
             contextWriter.apply(stack, exitResult);
         }
-        return false;
+        return Optional.empty();
     }
 
-    void enterCurrentStepIfNeeded(ScenarioStack stack, ScenarioAdapterContext adapterContext) {
-        enterCurrentStepIfNeeded(stack, adapterContext, 0);
+    FrameFeedback enterCurrentStepIfNeeded(ScenarioStack stack, ScenarioAdapterContext adapterContext) {
+        return enterCurrentStepIfNeeded(stack, adapterContext, 0);
     }
 
     private FrameFeedback enterCurrentStepIfNeeded(ScenarioStack stack, ScenarioAdapterContext adapterContext, int depth) {
@@ -546,12 +551,13 @@ public class ScenarioTransitionAlgorithm {
         );
         ControllerResult enterResult = dispatcher.onStepEnter(context);
         if (enterResult.kind() == ControllerResult.Kind.FAIL) {
-            applyReturningFeedback(stack, enterResult, adapterContext, depth);
+            FrameFeedback failFeedback = applyReturningFeedback(stack, enterResult, adapterContext, depth);
             top.markEnterExecuted();
             if (stack.size() > 1) {
-                return transitionExit(stack, adapterContext, depth, List.of());
+                FrameFeedback exitFeedback = transitionExit(stack, adapterContext, depth, List.of());
+                return FrameFeedback.overlay(failFeedback, exitFeedback);
             }
-            return FrameFeedback.NONE;
+            return failFeedback;
         }
         if (enterResult.kind() != ControllerResult.Kind.STAY) {
             // Mark before navigating: a goto back to this very step is a no-op transition, and without
@@ -681,24 +687,18 @@ public class ScenarioTransitionAlgorithm {
         return step.next();
     }
 
-    private void applyControllerFail(
+    private FrameFeedback applyControllerFail(
             ScenarioStack stack,
             ControllerResult result,
             ScenarioAdapterContext adapterContext
     ) {
         ScenarioFailure.Kind kind = classifyFail(result);
-        String uiMessage = switch (kind) {
-            case HANDLER -> ScenarioUiMessages.resolve(
-                    adapterContext,
-                    ScenarioEngine.HANDLER_FAILED_MESSAGE_KEY,
-                    ScenarioEngine.HANDLER_FAILED_MESSAGE);
-            case UNKNOWN_ACTION -> ScenarioUiMessages.resolve(
-                    adapterContext,
-                    ScenarioEngine.UNKNOWN_ACTION_MESSAGE_KEY,
-                    ScenarioEngine.UNKNOWN_ACTION_MESSAGE);
-            default -> result.failMessage();
+        Toast toast = switch (kind) {
+            case HANDLER, UNKNOWN_ACTION -> Toast.error(
+                    ResolvableText.key(ScenarioEngine.GENERIC_ERROR_MESSAGE_KEY));
+            default -> Toast.error(ResolvableText.literal(
+                    result.failMessage() == null ? "" : result.failMessage()));
         };
-        stack.putGlobal("error.message", uiMessage);
         ScenarioInstance top = stack.isEmpty() ? null : stack.top();
         try {
             diagnostics.onFailure(new ScenarioFailure(
@@ -711,6 +711,7 @@ public class ScenarioTransitionAlgorithm {
         } catch (RuntimeException ignored) {
             // A host listener must not change the transition.
         }
+        return FrameFeedback.of(toast, null);
     }
 
     static ScenarioFailure.Kind classifyFail(ControllerResult result) {

@@ -71,45 +71,23 @@ import java.util.function.Supplier;
 public class ScenarioEngine {
 
     /**
-     * Message key stored in {@code error.message} after input parsing fails. The engine resolves it
+     * Message key of the error toast after input parsing fails. The engine resolves it
      * through the {@link online.digitilius.loom.engine.i18n.ScenarioMessageResolver}
      * of the adapter render context.
      */
     public static final String PARSE_ERROR_MESSAGE_KEY = "scenario.input.parse-error";
 
     /**
-     * Fallback text stored in {@code error.message} when the adapter exposes no render context, no
+     * Fallback text of the parse-error toast when the adapter exposes no render context, no
      * message resolver or no translation for {@link #PARSE_ERROR_MESSAGE_KEY}. Hosts with i18n should
      * translate the key instead of relying on this literal; it stays public so hosts without i18n can
-     * keep matching on the exact string the engine writes.
+     * keep matching on the exact string the engine shows.
      */
     public static final String PARSE_ERROR_MESSAGE = "Invalid input";
 
     /**
-     * Message key stored in {@code error.message} after a handler throws. The exception
-     * itself is delivered only to {@link ScenarioDiagnostics}.
-     */
-    public static final String HANDLER_FAILED_MESSAGE_KEY = "scenario.handler.failed";
-
-    /**
-     * Fallback text stored in {@code error.message} when a handler throws and the key
-     * cannot be resolved.
-     */
-    public static final String HANDLER_FAILED_MESSAGE = "Something went wrong";
-
-    /**
-     * Message key stored in {@code error.message} when an invoke names no handler.
-     */
-    public static final String UNKNOWN_ACTION_MESSAGE_KEY = "scenario.action.unknown";
-
-    /**
-     * Fallback text stored in {@code error.message} when {@link #UNKNOWN_ACTION_MESSAGE_KEY}
-     * cannot be resolved.
-     */
-    public static final String UNKNOWN_ACTION_MESSAGE = "This action is not available";
-
-    /**
-     * Message key for the generic error toast after a loader failure (spec §5.10).
+     * Message key for the generic error toast after a handler exception, an unresolvable
+     * action, or a loader failure (spec §5.10).
      */
     public static final String GENERIC_ERROR_MESSAGE_KEY = "scenario.error.generic";
 
@@ -230,7 +208,8 @@ public class ScenarioEngine {
      */
     public void run(ScenarioRenderer renderer) throws IOException {
         stack = startup(renderer);
-        registry.pinDeployed(() -> transitionAlgorithm.bootstrapEnter(stack, adapterContext));
+        rememberEnterFeedback(registry.pinDeployed(
+                () -> transitionAlgorithm.bootstrapEnter(stack, adapterContext)));
         EngineResult result = observeDispatch(() -> registry.pinDeployed(
                 () -> dispatchLocked(new InputEvent.SystemEvent.Render())));
         while (!(result instanceof EngineResult.Done)) {
@@ -324,7 +303,7 @@ public class ScenarioEngine {
             return renderCurrent();
         }
         if (result instanceof ParseResult.Failure) {
-            stack.putGlobal("error.message", parseErrorMessage());
+            rememberFeedback(errorToast(ResolvableText.key(PARSE_ERROR_MESSAGE_KEY)));
             notifyFailure(ScenarioFailure.Kind.PARSE, PARSE_ERROR_MESSAGE_KEY, null);
             persist(stack);
             return renderCurrent();
@@ -334,13 +313,12 @@ public class ScenarioEngine {
             ValidationResult validationResult =
                     inputValidatorRegistry.require(input.type()).validate(success.value(), input.validation());
             if (validationResult instanceof ValidationResult.Failure failure) {
-                stack.putGlobal("error.message", failure.errorKey());
+                rememberFeedback(errorToast(ResolvableText.key(failure.errorKey())));
                 notifyFailure(ScenarioFailure.Kind.VALIDATION, failure.errorKey(), null);
                 persist(stack);
                 return renderCurrent();
             }
         }
-        clearParseError();
         if (input.commit() == null) {
             stack.top().putLocal(input.target(), success.value());
             String textEntities = text.textEntities();
@@ -474,6 +452,7 @@ public class ScenarioEngine {
         if (renderOverlay.anyLoaderFailed()) {
             feedback = mergeLoaderErrorToast(feedback);
         }
+        feedback = resolveEngineErrorToast(feedback);
         RenderModel model = RenderModelBuilder.buildFromHeaderParts(
                 headerSegments,
                 headerImage,
@@ -520,9 +499,6 @@ public class ScenarioEngine {
         if (toast != null) {
             String text = ResolvableTextRenderer.render(
                     toast.message(), scope, renderContext);
-            if (text.equals(GENERIC_ERROR_MESSAGE_KEY)) {
-                text = genericErrorMessage();
-            }
             if (toast.channel() == Toast.Channel.CALLBACK) {
                 effects.add(new HostEffect.CallbackToast(text));
             } else if (toast.channel() == Toast.Channel.BUBBLE) {
@@ -671,10 +647,6 @@ public class ScenarioEngine {
         return renderCurrent();
     }
 
-    private void clearParseError() {
-        stack.putGlobal("error.message", "");
-    }
-
     private List<HeaderSegment> resolveHeaderSegments(ScenarioStack stack) {
         List<ScenarioInstance> topToBottom = stack.snapshot().frames();
         List<HeaderSegment> result = new ArrayList<>();
@@ -788,7 +760,39 @@ public class ScenarioEngine {
             bootstrapRootPreservingGlobal(stack);
         }
 
-        transitionAlgorithm.bootstrapEnter(stack, adapterContext);
+        rememberEnterFeedback(transitionAlgorithm.bootstrapEnter(stack, adapterContext));
+    }
+
+    private void rememberEnterFeedback(FrameFeedback entered) {
+        if (entered != null && !entered.isEmpty()) {
+            rememberFeedback(entered);
+        }
+    }
+
+    private static FrameFeedback errorToast(ResolvableText message) {
+        return FrameFeedback.of(Toast.error(message), null);
+    }
+
+    private FrameFeedback resolveEngineErrorToast(FrameFeedback feedback) {
+        if (feedback == null || feedback.toast() == null) {
+            return feedback == null ? FrameFeedback.NONE : feedback;
+        }
+        Toast toast = feedback.toast();
+        if (toast.message().textKey() == null) {
+            return feedback;
+        }
+        String key = toast.message().textKey();
+        if (GENERIC_ERROR_MESSAGE_KEY.equals(key)) {
+            return new FrameFeedback(
+                    toast.withMessage(ResolvableText.literal(genericErrorMessage())),
+                    feedback.sticker());
+        }
+        if (PARSE_ERROR_MESSAGE_KEY.equals(key)) {
+            return new FrameFeedback(
+                    toast.withMessage(ResolvableText.literal(parseErrorMessage())),
+                    feedback.sticker());
+        }
+        return feedback;
     }
 
     private ScenarioStack startup(ScenarioRenderer renderer) throws IOException {

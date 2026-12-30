@@ -115,12 +115,14 @@ class TransitionLifecycleTest {
         ScenarioStack stack = new ScenarioStack();
         stack.push(new ScenarioInstance("demo", "a", Map.of(), null));
 
-        Stage2Support.algorithm(registry, new EnterGotoVetoed(), "demo").bootstrapEnter(stack, null);
+        FrameFeedback feedback = Stage2Support.algorithm(registry, new EnterGotoVetoed(), "demo")
+                .bootstrapEnter(stack, null);
 
         assertEquals("a", stack.top().stepId());
         assertFalse(stack.top().stepContext().containsKey("list.tab"));
         assertFalse(stack.sessionContext().containsKey("role"));
-        assertEquals("no", stack.sessionContext().get("error.message"));
+        assertFalse(stack.sessionContext().containsKey("error.message"));
+        assertEquals("no", feedback.toast().message().text());
     }
 
     @Test
@@ -231,7 +233,7 @@ class TransitionLifecycleTest {
     }
 
     @Test
-    void invokeFailEmitsNoYamlToast(@TempDir Path tempDir) throws Exception {
+    void invokeFailEmitsErrorToastAndIgnoresYamlToast(@TempDir Path tempDir) throws Exception {
         ScenarioRegistry registry = Stage2Support.load(tempDir, Map.of("scenario-demo.yaml", DEMO));
         ScenarioStack stack = new ScenarioStack();
         stack.push(new ScenarioInstance("demo", "a", Map.of(), null));
@@ -240,9 +242,9 @@ class TransitionLifecycleTest {
         FrameFeedback feedback = Stage2Support.algorithm(registry, new LeaveFails(), "demo")
                 .transitionReturningFeedback(stack, action, null);
 
-        assertTrue(feedback.isEmpty());
+        assertEquals("nope", feedback.toast().message().text());
         assertEquals("a", stack.top().stepId());
-        assertEquals("nope", stack.sessionContext().get("error.message"));
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     @Test
@@ -273,7 +275,7 @@ class TransitionLifecycleTest {
     }
 
     @Test
-    void commitFailStaysAndEmitsNoToast(@TempDir Path tempDir) throws Exception {
+    void commitFailStaysAndEmitsErrorToast(@TempDir Path tempDir) throws Exception {
         ScenarioRegistry registry = Stage2Support.load(tempDir, Map.of("scenario-edit.yaml", """
                 id: edit
                 start: title
@@ -295,9 +297,9 @@ class TransitionLifecycleTest {
         FrameFeedback feedback = Stage2Support.algorithm(registry, new CommitFail(), "edit")
                 .advanceAfterInput(stack, null, "bad");
 
-        assertTrue(feedback.isEmpty());
+        assertEquals("nope", feedback.toast().message().text());
         assertEquals("title", stack.top().stepId());
-        assertEquals("nope", stack.sessionContext().get("error.message"));
+        assertFalse(stack.sessionContext().containsKey("error.message"));
     }
 
     @Test
