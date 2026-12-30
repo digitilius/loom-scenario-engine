@@ -54,16 +54,16 @@ A [CURRENT] item stays valid in 2.1 unless a [TARGET] item next to it replaces i
 | `@ScenarioDescriptor` | TYPE; `@Inherited` | `value` / `path`, `@AliasFor` each other; a non-blank `path` wins | Non-generic controller | `Missing @ScenarioDescriptor on controller <class>` | [CURRENT] |
 | `@OnStepEnter` | METHOD | `value`: step id | Controller method | Signature (§3.3); `Duplicate @OnStepEnter for scenario <id> step <step>` | [CURRENT] |
 | `@OnStepExit` | METHOD | `value`: step id | Controller method | Signature (§3.3); `Duplicate @OnStepExit for scenario <id> step <step>` | [CURRENT] |
-| `@OnReturn` | METHOD | `step` (default `""` = any), `from` (child scenario id, default `""` = any) | Controller method | Signature (§3.3, plus `ReturnContext`); `Duplicate @OnReturn for scenario <id> step <step> from <child>` | [TARGET] |
+| `@OnReturn` | METHOD | `step` (default `""` = any), `from` (child scenario id, default `""` = any) | Controller method | Signature (§3.3, plus `ReturnContext`); `Duplicate @OnReturn for scenario <id> step <step> from <child>` | [CURRENT] |
 | `@ScenarioController.returns` | attribute | `String[]`, default `{}` = open contract | Non-generic controller | `@ScenarioController returns must not be blank on <class>`; runtime: `Scenario <id> returned undeclared key <key>; declared: [<keys>]` (spec §5.7.3); ignored when `generic = true` | [CURRENT] |
 | `@Action` | METHOD | `value`: action name | Controller method | Signature (§3.3); `Duplicate @Action for scenario <id> action <name>` | [CURRENT] |
-| `@Action` with a value parameter | METHOD | as above | Commit handler | §11.2 | [TARGET] |
+| `@Action` with a value parameter | METHOD | as above | Commit handler | §11.2 | [CURRENT] |
 | `@ScenarioLoad` | METHOD | `value`: loader name | Any Spring bean method | `@ScenarioLoad value must not be blank on <class>#<method>`; `Duplicate @ScenarioLoad name: <name>`; `Loader <class>#<method> must accept LoaderContext`; `Loader <class>#<method> must return Map` | [CURRENT] |
 | `@ChoiceSource` | TYPE; NOT `@Inherited` | `value`: provider id | Spring bean implementing `ChoiceProvider` | `Bean annotated with @ChoiceSource must implement ChoiceProvider: <class>`; `@ChoiceSource value must not be blank on <class>`; `Duplicate @ChoiceSource name: <id>`; `Duplicate @ChoiceSource registration: <id>` | [CURRENT] |
 | `@InternalApi` | TYPE, METHOD, CONSTRUCTOR, FIELD; CLASS retention | — | Engine types | — | [CURRENT] |
 
 Notes:
-- **[CURRENT]** The Javadoc of `@ScenarioLoad` states that it "loads data when a scenario step is entered". **[TARGET]** It MUST describe a render-time provider (§10.2).
+- **[CURRENT]** The Javadoc of `@ScenarioLoad` describes a render-time overlay provider (§10.2), not an enter hook.
 - **[CURRENT]** A step id in `@OnStepEnter` or `@OnStepExit` must name a step declared in the scenario YAML; bootstrap and hot deploy fail otherwise. A generic controller (`"*"`) is not checked. An action id in `@Action` is not checked against the YAML; a handler for an unknown action is never invoked and is not an error.
 
 ## 3. Handler methods
@@ -73,8 +73,8 @@ Notes:
 | Kind | Annotation | Lookup key | Invoked |
 |------|-----------|-----------|---------|
 | Enter hook | `@OnStepEnter(step)` | scenario id + step id | Spec §5.1 |
-| Exit hook | `@OnStepExit(step)` | scenario id + step id | Spec §5.6, on every transition leaving the step. **[CURRENT]** also before a call. **[TARGET]** not on a call: the step is suspended (spec §5.7.1) |
-| Return hook | `@OnReturn(step, from)` | scenario id + step + child id | **[TARGET]** Spec §5.7.2, when a child frame returns to the calling step. The most specific match wins: `step`+`from`, then `from`, then `step`, then neither |
+| Exit hook | `@OnStepExit(step)` | scenario id + step id | Spec §5.6, when leaving the step for `goto`, root `complete`/`exit`, and `cancel`. **[CURRENT]** Not before a `call`: the step is suspended (spec §5.7.1) |
+| Return hook | `@OnReturn(step, from)` | scenario id + step + child id | **[CURRENT]** Spec §5.7.2, when a child frame returns to the calling step. The most specific match wins: `step`+`from`, then `from`, then `step`, then neither |
 | Action handler | `@Action(name)` | scenario id + action name | Button `type: invoke` (spec §12.2) and `input.commit` (spec §13.5) |
 
 3.2. **[CURRENT]** Discovery (`ScenarioHandlerIndexBuilder`):
@@ -105,7 +105,7 @@ Errors:
 
 A commit handler additionally declares exactly one value parameter (§11.2).
 
-3.4a. **[TARGET]** `ReturnContext` extends the `ControllerContext` members with `from()` (child scenario id), `outcome()` (`ReturnOutcome.COMPLETED` | `EXITED`), and `data()` (the `complete(data)` map, empty for `EXITED`). It is bound only in `@OnReturn` handlers. The handler's result is applied as for `@Action`; the data is not written anywhere unless the handler writes it.
+3.4a. **[CURRENT]** `ReturnContext` extends the `ControllerContext` members with `from()` (child scenario id), `outcome()` (`ReturnOutcome.COMPLETED` | `EXITED`), and `data()` (the `complete(data)` map, empty for `EXITED`). It is bound only in `@OnReturn` handlers. The handler's result is applied as for `@Action`; the data is not written anywhere unless the handler writes it.
 
 ```java
 @OnReturn(step = "list", from = "task-details")
@@ -125,14 +125,12 @@ ControllerResult afterDetails(ReturnContext ctx) {
 3. A missing enter or exit hook yields `stay()`.
 
 3.7. Missing action at runtime:
-- **[CURRENT]** The dispatcher returns `ControllerResult.fail("unknown action: <name>")`.
-- **[TARGET]** A generic error toast and a diagnostic log entry (spec §5.10, §16). The action name MUST NOT be shown to the user.
+- **[CURRENT]** The dispatcher records `ControllerResult.fail("unknown action: <name>")` internally. The user sees the generic error toast (`scenario.error.generic`); the action name MUST NOT be shown (spec §5.10, §16). `ScenarioDiagnostics.onFailure` receives the failure for host logging.
 
 3.8. Handler exceptions (`ScenarioControllerDispatcher`):
 - **[CURRENT]** An `Error` thrown by the handler is rethrown unchanged.
 - **[CURRENT]** A non-invocable method (`IllegalAccessException`) raises `ScenarioRuntimeException`: `Handler <class>#<method> is not accessible`.
-- **[CURRENT]** Any other exception becomes `ControllerResult.fail("Handler <class>#<method> failed: <message or exception simple name>", cause)`. The engine does not log the cause; `failCause()` is not read anywhere in the engine.
-- **[TARGET]** Any other exception produces the generic error toast; the exception MUST be logged with its cause; the text MUST NOT reach the user (spec §5.10). §12 defines the full error model.
+- **[CURRENT]** Any other checked or runtime exception becomes `ControllerResult.fail("Handler <class>#<method> failed: …", cause)`. Transition applies the generic error toast; exception text MUST NOT reach the user (spec §5.10). The cause is delivered to `ScenarioDiagnostics.onFailure`; the engine does not write to application logs itself (§12.2).
 
 3.9. **[CURRENT]** Contexts handed to handlers are immutable. A handler changes state only through the patches of its result (§7).
 
@@ -147,12 +145,11 @@ ControllerResult afterDetails(ReturnContext ctx) {
 | `STAY` | `stay()` | Keeps the current step; patches applied; render follows | [CURRENT] |
 | `GOTO` | `gotoStep(stepId)` | Exit hook, move, enter hook (spec §5.1, §5.6). A goto to the current step is a no-op | [CURRENT] |
 | `CALL` | `call(scenarioId)` | Exit hook, push child frame (spec §4.2) | [CURRENT] |
-| `CALL` | `call(scenarioId)`, then `.with(key, value)` / `.with(Map)` | Suspend the calling step (no exit hook), push the child, write the `with` entries into its `scenario` scope (spec §5.7.1) | [TARGET] |
+| `CALL` | `call(scenarioId)`, then `.with(key, value)` / `.with(Map)` | Suspend the calling step (no exit hook), push the child, write the `with` entries into its `scenario` scope (spec §5.7.1) | [CURRENT] |
 | `COMPLETE` | `complete()`, `complete(Map data)` | Exit hook, pop; `data` is shallow-merged into the parent local context (spec §5.7). On the root: restart (spec §5.9) | [CURRENT] |
 | `EXIT` | `exit()` | Exit hook, pop without merge; root behaviour per spec §5.9 | [CURRENT] |
-| `COMPLETE`, `EXIT` | as above | Exit hook, pop; the caller *resumes* the calling step: `@OnReturn` or the defaults of spec §5.7.2. Writes into the child's `step`/`scenario` scope are a runtime error (spec §14.4) | [TARGET] |
-| `FAIL` | `fail(message)`, `fail(message, cause)` | Writes global `error.message`; no navigation; no feedback | [CURRENT] |
-| `FAIL` | same | Error toast with `message` (spec §5.10); no navigation; no context change | [TARGET] |
+| `COMPLETE`, `EXIT` | as above | Exit hook, pop; the caller *resumes* the calling step: `@OnReturn` or the defaults of spec §5.7.2. Writes into the child's `step`/`scenario` scope raise `ScenarioRuntimeException` (spec §14.4) | [CURRENT] |
+| `FAIL` | `fail(message)`, `fail(message, cause)` | Error toast with `message` as literal text (spec §5.10); no navigation; no context change | [CURRENT] |
 
 4.3. **[CURRENT]** Feedback composition (instance methods, each returns a new result). Scoped writes are §4.7. **[REMOVED]** without aliases: `withGlobal`, `withLocal`, `*With*Patch` factories, and `withPatch`.
 
@@ -163,7 +160,7 @@ ControllerResult afterDetails(ReturnContext ctx) {
 
 Both return a `FAIL` result unchanged. `hasPatch()` reports a non-empty mutation list.
 
-4.7. **[TARGET]** Scoped writes (spec §14.4). Each method returns a new result; a `FAIL` result is returned unchanged.
+4.7. **[CURRENT]** Scoped writes (spec §14.4). Each method returns a new result; a `FAIL` result is returned unchanged.
 
 | Method | Writes |
 |--------|--------|
@@ -184,28 +181,19 @@ Which step or frame receives the writes depends on the result kind (spec §14.4)
 
 5.1. **[CURRENT]**
 
-| Handler | Patches | Navigation kinds | `FAIL` | Feedback |
-|---------|---------|------------------|--------|----------|
-| `@OnStepEnter` | Applied, before navigation | Applied; may leave before rendering | Writes `error.message`; arms the enter guard; a child frame exits to its caller | Not emitted |
-| `@OnStepExit` | Applied unless `FAIL` | Ignored; the surrounding transition continues | Vetoes the transition; writes `error.message`; patches skipped | Not emitted |
-| `@Action` via `invoke` | Applied (§7.3) | Applied | Writes `error.message`; stays | Emitted on success; result feedback overrides YAML feedback |
-| `@Action` via `commit` | Applied (§7.3) | Applied; non-`STAY` suppresses `next` | Writes `error.message`; stays | Emitted on success, as for `invoke`. A nested frame's toast or sticker wins when present; otherwise the commit result's own feedback is shown |
+| Handler | Patches | Navigation kinds | `FAIL` | Exception | Feedback |
+|---------|---------|------------------|--------|-----------|----------|
+| `@OnStepEnter` | Applied, before navigation | Applied; may leave before rendering | Error toast with `message`; guard armed; a child frame exits to its caller (spec §5.1) | Generic toast; cause to `ScenarioDiagnostics` | Not emitted |
+| `@OnStepExit` | Applied unless `FAIL` | Ignored; the surrounding transition continues | Veto + error toast (spec §5.6) | Generic toast; veto | Not emitted |
+| `@OnReturn` | Applied (§7.3) | Applied | Error toast; the calling step renders (spec §5.7.2) | Generic toast; the step renders | As for `@Action` on success |
+| `@Action` via `invoke` | Applied (§7.3) | Applied | Error toast; stays | Generic toast; stays | Emitted on success; result feedback overrides YAML feedback |
+| `@Action` via `commit` | Applied (§7.3) | Applied; non-`STAY` suppresses `next` | Error toast; stays (spec §13.5.3) | Generic toast; stays | Emitted on success, as for `invoke`. A nested frame's toast or sticker wins when present; otherwise the commit result's own feedback is shown |
 
-5.2. **[TARGET]** Differences from §5.1:
-
-| Handler | `FAIL` | Exception | Other |
-|---------|--------|-----------|-------|
-| `@OnStepEnter` | Error toast with `message`; guard armed; child exits to caller (spec §5.1) | Generic toast + log | Loader and `clear` no longer run before it (spec §5.1) |
-| `@OnStepExit` | Veto + error toast (spec §5.6) | Generic toast + log; veto | Not dispatched before a call (spec §5.7.1) |
-| `@OnReturn` | Error toast; the calling step renders | Generic toast + log; the step renders | Replaces re-entry: `@OnStepEnter` is not dispatched on return (spec §5.7.2) |
-| `@Action` via `invoke` | Error toast; stays | Generic toast + log; stays | Unresolvable action → generic toast + log |
-| `@Action` via `commit` | Error toast; stays (spec §13.5.3) | Generic toast + log; stays | Typed value parameter; value not written (§11); toast/sticker of a successful result applied as for `invoke` (fixes §15.4) |
-
-In every row `error.message` MUST NOT be written.
+The engine MUST NOT write `error.message`. Unresolvable `invoke` / `commit` actions produce the generic error toast. `@OnStepExit` is not dispatched before a `call` (spec §5.7.1). A return from a child resumes the calling step without `@OnStepEnter` (spec §5.7.2).
 
 5.3. **[CURRENT]** Do not navigate from `@OnStepExit`. Only `stay()`, patches, and `fail()` have an effect there. `fail()` from an exit hook is the only way to refuse leaving a step; the veto also covers `cancel`.
 
-5.4. **[CURRENT]** The enter hook runs once per step visit. **[CURRENT]** A return from a child re-arms it, so it runs again; **[TARGET]** a return resumes the step without it (spec §5.1, §5.7.2). A non-`STAY` enter result arms the guard before navigating. Bounds (spec §5.8): 64 chained entries, 32 skipped inputs, 32 frames, each raising `ScenarioRuntimeException`.
+5.4. **[CURRENT]** The enter hook runs once per step visit. A return from a child resumes the step without re-entering it (spec §5.1, §5.7.2). A non-`STAY` enter result arms the guard before navigating. Bounds (spec §5.8): 64 chained entries, 32 skipped inputs, 32 frames, each raising `ScenarioRuntimeException`.
 
 ## 6. `ControllerContext`
 
@@ -225,7 +213,7 @@ In every row `error.message` MUST NOT be written.
 
 `fail(message, cause)` exists only as `ControllerResult.fail`.
 
-6.2. **[TARGET]** Handlers and loaders do not see the loader overlay (spec §14.2). On this branch `get(ContextKey)`, `isFilled`, `step()` / `scenario()` / `session()`, and `call(id)` returning `CallBuilder` are already implemented (`call` is §6.1). `ScopeView` has `get`, `contains`, and `asMap`, and does not have `keys`. The table is the remaining target, not a second description of the code. Additions to `ControllerContext`:
+6.2. **[CURRENT]** Handlers and loaders do not see the loader overlay (spec §14.2). `get(String)`, `get(ContextKey<T>)`, `isFilled`, `step()` / `scenario()` / `session()`, and `call(id)` returning `CallBuilder` are implemented (`call` is also §6.1). `ScopeView` has `get`, `contains`, and `asMap`, and does not have `keys`. Effective reads on `ControllerContext`:
 
 | Member | Returns |
 |--------|---------|
@@ -241,7 +229,7 @@ In every row `error.message` MUST NOT be written.
 
 The normative model is spec §14. Public English scope guidance is in [Controllers](../controllers.md) and the [Scenario DSL reference](../scenario-dsl.md).
 
-7.1. **[TARGET]** Scopes and reads (spec §14, §14.2):
+7.1. **[CURRENT]** Scopes and reads (spec §14, §14.2):
 
 | Scope | Lifetime | Typical writer |
 |-------|----------|----------------|
@@ -252,7 +240,7 @@ The normative model is spec §14. Public English scope guidance is in [Controlle
 
 Handlers and loaders read `step → scenario → session`; render-time readers put the overlay first. One rule serves value reads and presence tests (resolved Q5). A child frame does not see its caller's `step` and `scenario` scopes. `session` MUST NOT carry the current object of a scenario; pass it with `call(id).with(…)`, YAML `in`, or `details.as`.
 
-7.2. **[TARGET]** `ContextKey<T>` declarations (spec §14.5):
+7.2. **[CURRENT]** `ContextKey<T>` declarations (spec §14.5):
 
 ```java
 public final class TaskKeys {
@@ -266,7 +254,7 @@ public final class TaskKeys {
 - Discovery: at startup the engine scans the application's base packages (the same packages as the Spring component scan that finds scenario controllers) and collects every `static final ContextKey` field of every class there, like component scanning. No annotation is needed; the declaring class (e.g. `TaskKeys`) need not be a bean. Two declarations of one name with a different scope or type fail startup: `Context key <name> declared with conflicting scope or type: <a>, <b>`.
 - Declaration is optional in 2.1 and mandatory by 1.0.
 
-7.3. **[TARGET]** Writes: §4.7 and spec §14.4. Patches are applied after the result kind is resolved:
+7.3. **[CURRENT]** Writes: §4.7 and spec §14.4. Patches are applied after the result kind is resolved:
 - `stay`: current step and frame;
 - `gotoStep(x)` / `next`: the left step's scope is cleared, then `step` writes go to `x`;
 - `call`: the calling step and frame, before the child is pushed;
@@ -274,20 +262,20 @@ public final class TaskKeys {
 - `FAIL`: nothing is written;
 - exit hook: applied only when the hook does not veto.
 
-7.4. **[TARGET]** Typed persistence (spec §14.6):
+7.4. **[CURRENT]** Typed persistence (spec §14.6):
 - `ContextCodec` encodes each value as `{ "t": "<type>", "v": <value> }`. Types: `string`, `boolean`, `int`, `long`, `double`, `decimal`, `date`, `time`, `datetime`, `instant`, `enum:<class>`, `list`, `map`.
-- `ScenarioStore` receives and returns a `StoredSession { formatVersion, session, frames[] }`; a frame holds `scenarioId`, `stepId`, `callStepId`, `stepEntered`, `headerInherit`, `step`, `scenario`. A store saves it as JSON text and does not handle types.
+- `ScenarioStore` receives and returns a `StackSnapshot { formatVersion, session, frames[] }`; a frame holds `scenarioId`, `stepId`, `callStepId`, `stepEntered`, `headerInherit`, `step`, `scenario`. A store saves it as JSON text and does not handle types. The current write format is `formatVersion: 2`.
 - Snapshots of `formatVersion: 1` (the baseline) are read as: `local` → `scenario`, `global` → `session`, empty `step`, untyped values.
 
 7.5. **[TARGET]** `SessionInitializer` SPI: `Map<String, Object> initialize(ScenarioAdapterContext)` fills the `session` scope when a session is created. Optional; at most one bean.
 
-7.6. **[TARGET]** Reserved keys: spec §14.3. `error.message` is not reserved and is not written by the engine.
+7.6. **[CURRENT]** Reserved keys: spec §14.3. `error.message` is not reserved and is not written by the engine.
 
-7.7. **[CURRENT]** Baseline model (`ScenarioTransitionAlgorithm`, `ContextWriter`):
-- Three scopes: `step`, `scenario`, `session` (spec §14). Writes use `setStep` / `setScenario` / `setSession` (or `set` for nearest scope). The engine also writes pagination, `details` selection, and `error.message`.
-- Input `target` and `complete(data)` shallow-merge into the parent `scenario` scope. A child starts empty unless seeded by `details`, `CallBuilder.with(...)`, or header inheritance.
-- `FAIL` applies no writes. `CALL` applies scoped writes on the parent, then pushes the child with `childSeed`.
-- `unset` removes keys. Values are persisted as given; `FileScenarioStore` uses a plain `ObjectMapper`, so types are not preserved.
+7.7. **[CURRENT]** Runtime notes (`ScenarioTransitionAlgorithm`, `ContextWriter`):
+- The engine writes pagination keys, `details` selection, and input targets into the appropriate scopes; user-facing errors use toasts (§12), not context keys.
+- Input `target` is not written on commit (§11.4); `complete(data)` shallow-merges declared keys into the parent `scenario` scope. A child starts empty unless seeded by `details`, `CallBuilder.with(...)`, YAML `in`, or header inheritance.
+- `FAIL` applies no writes. `CALL` from a handler applies scoped writes on the parent, then pushes the child with `childSeed`.
+- `unset` removes keys from the nearest scope that contains them. Persistence uses `ContextCodec` when the store is configured for typed snapshots (§7.4).
 
 ## 8. `VisibilityPatch`
 
@@ -297,9 +285,9 @@ public final class TaskKeys {
 
 8.3. **[CURRENT]** The override applies to a row or button with a matching `id` (spec §7.2.2). A non-`Boolean` value under `__ui.visible.*` raises `IllegalStateException` at render (spec §16).
 
-8.4. **[CURRENT]** Value-based visibility belongs in Java. `visibleWhen` `filled` and `empty` are presence tests on `{ key, <operator>: <boolean> }`: `filled: true` and `empty: false` show a filled key, `filled: false` and `empty: true` show an empty key, and a null flag means `true` with a load-time warning. `eq`, `neq`, `isTrue`, and `isFalse` are rejected at load with `<path> has unknown key: <operator>` (spec §17). Use `VisibilityPatch` or a presence flag from `@ScenarioLoad` (blank or omitted overlay key means empty; `Boolean.FALSE` counts as filled). Visibility groups are not part of the DSL. **[TARGET]** Operand form `{ filled: <key> }` / `{ empty: <key> }` without a separate `key` field (spec §7.2.1).
+8.4. **[CURRENT]** Operand form `{ filled: <key> }` / `{ empty: <key> }` (spec §7.2.1). Value-based visibility also belongs in Java via `VisibilityPatch` or a presence flag from `@ScenarioLoad` (blank or omitted overlay key means empty; `Boolean.FALSE` counts as filled). **[REMOVED]** Legacy `{ key, filled: <boolean> }` / `{ key, empty: <boolean> }`, and `eq` / `neq` / `isTrue` / `isFalse` (spec §17).
 
-8.5. **[TARGET]** A row or button that declares both `visible` and `visibleWhen` is a load error (resolved Q6, spec §7.2.2, §15). **[CURRENT]** Both are accepted, and `visibleWhen` silently wins over `visible`; a `VisibilityPatch` override wins over both.
+8.5. **[CURRENT]** A row or button that declares both `visible` and `visibleWhen` is a load error (resolved Q6, spec §7.2.2, §15). A `VisibilityPatch` override still wins at render time when declared.
 
 ## 9. Choice providers
 
@@ -333,7 +321,7 @@ A provider MUST NOT navigate and MUST NOT modify scenario state.
 - a provider MAY return the full list; the engine slices it;
 - a provider that returns one page MUST override `count`, or pagination collapses to one page.
 
-**[TARGET]** During the render, `scenarioContext()` includes the loader overlay. (resolved Q19, spec §14.2).
+**[CURRENT]** During choice resolution for render, `scenarioContext()` includes the loader overlay. (resolved Q19, spec §14.2).
 
 9.5. **[CURRENT]** Runtime errors (`DefaultChoiceOptionsResolver`, `ScenarioRuntimeException`): unregistered source; null or repeated option value (spec §13.8). An empty list renders `emptyState`.
 
@@ -352,7 +340,7 @@ A provider MUST NOT navigate and MUST NOT modify scenario state.
 ```java
 @ScenarioLoad("wishesList")
 Map<String, Object> wishes(LoaderContext ctx) {
-    return Map.of("wishes.count", wishService.count(ctx.global().get("user.id")));   // [CURRENT] API
+    return Map.of("wishes.count", wishService.count(ctx.context().get("user.id")));
 }
 ```
 
@@ -374,16 +362,16 @@ Map<String, Object> wishes(LoaderContext ctx) {
    Inherited header rows read the ancestor frame that declares them: its overlay, `step`, and `scenario` scopes, then `session`. To build it, the ancestor's calling-step loader also runs while a child frame renders, at most once per dispatch (resolved Q23, spec §4.3.3, §6.3). Loaders MUST NOT assume they run only for the current frame.
 6. On an exception: the frame renders without overlay, the generic error toast is emitted, the exception is logged with its cause, and no transition or context change occurs.
 
-10.6. **[TARGET]** Loader obligations:
+10.6. **[CURRENT]** Loader obligations (author contract; not enforced in bytecode):
 - A loader MUST be side-effect free: it MUST NOT change domain or session state, and its result MUST NOT depend on how often it is invoked.
 - It MAY read the context and query services.
 - `LoaderContext.context` is read-only.
 - One-time initialisation (defaults, resolved ids, initial page) belongs to `@OnStepEnter`.
 - Parameters that select what a loader shows are `step` scope keys written by handlers: `invoke` → `stay().set("tasks.viewMode", …)`. The pagination page key is in `step` too; reset it with `set(page, 0)`. The next render recomputes the overlay.
 
-10.7. **[TARGET]** Only `load: <name>` is accepted. `ScenarioLoadSpec.LoadScope` and the `{name, scope}` form are removed (§14).
+10.7. **[CURRENT]** Only `load: <name>` is accepted. `ScenarioLoadSpec.LoadScope` and the `{name, scope}` form are removed (§14).
 
-10.8. **[TARGET]** Counters on buttons and fields (spec §12.3). The only way is a loader that returns the number, which the document shows through `textKey` + `args: [ { ref: <key> } ]` or `field.source`:
+10.8. **[CURRENT]** Counters on buttons and fields (spec §12.3). The only way is a loader that returns the number, which the document shows through `textKey` + `args: [ { ref: <key> } ]` or `field.source`:
 
 ```java
 @ScenarioLoad("tasksList")
@@ -435,27 +423,15 @@ A commit handler receives only the value. Text entities are neither passed nor w
 
 ## 12. Error handling
 
-12.1. **[CURRENT]**
-
-| Source | Effect |
-|--------|--------|
-| `fail(message)` from any handler | Global `error.message` = `message`; no toast |
-| Handler exception | `fail("Handler <class>#<method> failed: …", cause)`; cause not logged |
-| Handler `Error` | Rethrown |
-| Inaccessible handler | `ScenarioRuntimeException` |
-| Unknown action | `fail("unknown action: <name>")` |
-| Loader exception | `error.message` = exception message or `Load failed` |
-| Input parse / validation failure | `error.message` = resolved `scenario.input.parse-error` / validation key; reset on accepted text |
-
-12.2. **[TARGET]** (spec §5.10)
+12.1. **[CURRENT]** (spec §5.10)
 
 | Source | Toast | Diagnostics |
 |--------|-------|-------------|
-| `fail(message)` from enter, exit, action, or commit handler | Error toast with `message` as literal text | MAY be logged |
-| Handler exception | Generic error toast; exception text never shown | MUST be logged with cause |
-| Loader exception | Generic error toast | MUST be logged with cause |
-| Unresolvable `invoke` / `commit` action | Generic error toast | MUST be logged |
-| Parse / validation failure | Error toast with the resolved key | — |
+| `fail(message)` from enter, exit, action, or commit handler | Error toast with `message` as literal text | MAY be logged via `ScenarioDiagnostics` |
+| Handler exception | Generic error toast (`scenario.error.generic`); exception text never shown | `onFailure` with cause; host may log |
+| Loader exception | Generic error toast | Propagates to render path; logged by host |
+| Unresolvable `invoke` / `commit` action | Generic error toast | `onFailure` (`UNKNOWN_ACTION`) |
+| Input parse / validation failure | Error toast with the resolved key | — |
 
 Rules:
 - After a user-facing error the user stays on the step, except an enter-hook `FAIL` in a child frame (§5).
@@ -463,7 +439,9 @@ Rules:
 - Developer errors (`ScenarioParseException`, spec §16 runtime errors, `Error`, inaccessible handler) are not toasts; they propagate to the host.
 - The generic toast text is the message key `scenario.error.generic`, resolved through the host `ScenarioMessageResolver` like `scenario.input.parse-error`. The fallback is `Something went wrong. Please try again.`. Hosts localise it in their message source, for example `scenario.error.generic=Что-то пошло не так. Попробуйте ещё раз.` (resolved Q20, spec §5.10).
 
-12.3. **[TARGET]** Feedback rules for the Java API (resolved):
+12.2. **[REMOVED]** Pre-toast baseline that wrote `error.message` for failures (superseded by §12.1).
+
+12.3. **[CURRENT]** Feedback rules for the Java API (resolved):
 - `fail(message)` shows `message` literally as the error toast text; it is not resolved as a message key. Localisation keys for `fail` are a possible future extension. This differs from `Toast.error(String)`, which takes a key.
 - `withToast`/`withSticker` on a `FAIL` result are ignored. A failed dispatch shows exactly one toast, the error toast, on the default channel.
 - The toast and sticker of a successful commit result are applied as for `invoke` (spec §13.5.3).
@@ -525,7 +503,7 @@ Facts found in the code that are not covered by the spec. They do not change the
 
 15.2. **[CURRENT]** Loader discovery does not scan superclasses or interfaces (§10.1), unlike handler discovery (§3.2).
 
-15.3. **[CURRENT]** `ControllerResult.failCause()` is never read by the engine; handler exceptions are not logged (§3.8).
+15.3. **[CURRENT]** `ControllerResult.failCause()` is not read after transition; the cause is passed to `ScenarioDiagnostics.onFailure` only (§3.8). The engine does not write to `java.util.logging` for handler failures unless the host registers a diagnostics listener that does.
 
 15.4. **[CURRENT]** The enter hook's own toast and sticker are not emitted, including when the result is not `STAY` (§5.1). Feedback produced by the navigation that result performs (`@OnReturn`, a further call) is kept. A successful commit result's toast and sticker are applied as for `invoke` (§5.1, spec §13.5.3).
 

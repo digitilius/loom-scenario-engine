@@ -50,13 +50,25 @@ a deprecation cycle, a `CHANGELOG.md` entry, and a migration note.
 | Blocking renderer | `render.ScenarioRenderer`, `render.ResumeDecision`, `render.ScriptExhaustedException` |
 | Input and validation | `input.InputParser`, `input.InputParserRegistry`, `input.ParseResult`, `validation.InputValidator`, `validation.InputValidatorRegistry`, `validation.InputValidationRules`, `validation.ValidationResult`, `validation.ValidationErrorKeys` |
 | Failures | `parse.ScenarioParseException`, `engine.ScenarioRuntimeException` |
-| Document diagnostics | `parse.DiagnosticCode`, `parse.DiagnosticSeverity`, `parse.ValidationIssue`, `parse.ValidationReport` |
+| Document diagnostics | `parse.ScenarioDocuments`, `parse.DiagnosticCode`, `parse.DiagnosticSeverity`, `parse.ValidationIssue`, `parse.ValidationReport` |
 
 `CallBuilder`, `ReturnContext`, `@OnReturn`, `ContextKey`, `ContextScope`,
 and `ScopeView` are public and used by controllers on this branch. They are
 not in the table yet. Use `setSession` / `setScenario` / `setStep` on `ControllerResult`
-for context writes. YAML/Java `details.globalTarget` is **deprecated** (`forRemoval = false`)
-but remains supported; new YAML should use `details.as` (see `ChoiceDetailsDefinition.as()`).
+for context writes. YAML `details.globalTarget` is rejected at load; use `details.as`
+(see `ChoiceDetailsDefinition.as()`). The Java accessor `globalTarget()` on
+`ChoiceDetailsDefinition` remains for reading legacy documents parsed elsewhere.
+
+### Removed (not stable)
+
+These types or methods existed on earlier branches but are **not** part of DSL 2.2
+and must not be used in new code:
+
+| Removed | Replacement |
+|---------|-------------|
+| `choice.Countable`, `CountContext`, bundled `ListOrEnumCountable` | `@ScenarioLoad` overlay + button `textKey` / `args` (see [Controllers](controllers.md#button-counters)) |
+| `ControllerResult.withLocal`, `withGlobal`, `*WithLocalPatch` / `*WithGlobalPatch` factories, `withPatch` | `setStep` / `setScenario` / `setSession` / `set` / `unset`; seed a child with `CallBuilder.with` |
+| `LoaderContext.global()` / `local()` | `LoaderContext.context()` |
 
 ### SPI
 
@@ -101,9 +113,11 @@ instance is not thread-safe; create one per load.
 `ScenarioDefinition`. A document failure throws `ScenarioParseException`
 whose `getMessage()` is the historical phrase. The same exception also
 exposes `getCode()`, `getSource()`, `getPointer()`, `getHint()`, and
-`getIssue()`. `DiagnosticCode` names are the stable catalog. Collect-all
-reporting and the public `ScenarioDocuments` facade are later Phase 0
-steps; `ValidationReport` is the record those steps fill.
+`getIssue()`. `DiagnosticCode` names are the stable catalog. Collect-all reporting is
+`ScenarioDocuments.validate` / `validateYaml`, which return `ValidationReport`
+with ordered `ValidationIssue` rows. `ScenarioDocuments` does not start Spring
+and does not invoke controllers; bootstrap checks that need Java beans remain
+fail-fast on `ScenarioYamlLoader.load` / hot deploy.
 
 `parse.ScenarioRegistry` is a stable bean to *read* — `find`, `require`,
 `requireRoot`, `definitions`, `getRootScenarioId`. Its mutating methods are
