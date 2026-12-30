@@ -20,9 +20,9 @@ package online.digitilius.loom.engine.parse;
  * Failure while a scenario or fragment document is loaded, bootstrapped, or hot-deployed.
  *
  * <p>{@link #getMessage()} keeps the historical phrase so hosts and tests that match a substring
- * continue to work. Document load failures also carry a {@link ValidationIssue}: stable
- * {@link #getCode() code}, {@link #getSource() source}, {@link #getPointer() pointer}, and
- * {@link #getHint() hint}.
+ * continue to work. Document load, bootstrap, and hot-deploy failures also carry a
+ * {@link ValidationIssue}: stable {@link #getCode() code}, {@link #getSource() source},
+ * {@link #getPointer() pointer}, and {@link #getHint() hint}.
  */
 public class ScenarioParseException extends RuntimeException {
 
@@ -79,7 +79,7 @@ public class ScenarioParseException extends RuntimeException {
 
     /**
      * Structured diagnostic, or {@code null} when this failure was raised without a document code
-     * (registry and bootstrap checks that Phase 0 still reports as text only).
+     * (registry bookkeeping such as a frozen or duplicate id).
      */
     public ValidationIssue getIssue() {
         return issue;

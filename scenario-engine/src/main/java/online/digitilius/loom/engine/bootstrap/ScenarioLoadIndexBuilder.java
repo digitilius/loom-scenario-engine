@@ -20,6 +20,7 @@ import online.digitilius.loom.engine.annotation.ScenarioLoad;
 import online.digitilius.loom.engine.load.LoaderContext;
 import online.digitilius.loom.engine.load.ScenarioLoadMethod;
 import online.digitilius.loom.engine.load.ScenarioLoadRegistry;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.util.ClassUtils;
@@ -63,11 +64,14 @@ final class ScenarioLoadIndexBuilder {
             }
             String name = annotation.value();
             if (name == null || name.isBlank()) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_LOAD,
+                        type.getName(),
                         "@ScenarioLoad value must not be blank on " + type.getName() + "#" + method.getName());
             }
             if (found.containsKey(name)) {
-                throw new ScenarioParseException("Duplicate @ScenarioLoad name: " + name);
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_LOAD, name, "Duplicate @ScenarioLoad name: " + name);
             }
             validateSignature(method);
             method.setAccessible(true);
@@ -79,7 +83,10 @@ final class ScenarioLoadIndexBuilder {
     private static void registerLoaderMethods(ScenarioLoadRegistry registry, Object bean) {
         for (Map.Entry<String, ScenarioLoadMethod> entry : collect(bean).entrySet()) {
             if (registry.contains(entry.getKey())) {
-                throw new ScenarioParseException("Duplicate @ScenarioLoad name: " + entry.getKey());
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_LOAD,
+                        entry.getKey(),
+                        "Duplicate @ScenarioLoad name: " + entry.getKey());
             }
             registry.register(entry.getKey(), entry.getValue());
         }
@@ -87,12 +94,18 @@ final class ScenarioLoadIndexBuilder {
 
     private static void validateSignature(Method method) {
         if (method.getParameterCount() != 1 || method.getParameterTypes()[0] != LoaderContext.class) {
-            throw new ScenarioParseException("Loader " + method.getDeclaringClass().getName() + "#"
-                    + method.getName() + " must accept LoaderContext");
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_LOAD,
+                    method.getDeclaringClass().getName(),
+                    "Loader " + method.getDeclaringClass().getName() + "#"
+                            + method.getName() + " must accept LoaderContext");
         }
         if (!Map.class.isAssignableFrom(method.getReturnType())) {
-            throw new ScenarioParseException("Loader " + method.getDeclaringClass().getName() + "#"
-                    + method.getName() + " must return Map");
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_LOAD,
+                    method.getDeclaringClass().getName(),
+                    "Loader " + method.getDeclaringClass().getName() + "#"
+                            + method.getName() + " must return Map");
         }
     }
 }

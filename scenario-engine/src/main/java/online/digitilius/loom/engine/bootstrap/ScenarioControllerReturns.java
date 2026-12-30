@@ -19,7 +19,7 @@ package online.digitilius.loom.engine.bootstrap;
 import online.digitilius.loom.engine.annotation.InternalApi;
 import online.digitilius.loom.engine.annotation.ScenarioController;
 import online.digitilius.loom.engine.engine.ScenarioRuntimeException;
-import online.digitilius.loom.engine.parse.ScenarioParseException;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.util.ClassUtils;
 
@@ -86,7 +86,9 @@ public final class ScenarioControllerReturns {
         LinkedHashSet<String> keys = new LinkedHashSet<>();
         for (String key : raw) {
             if (key == null || key.isBlank()) {
-                throw new ScenarioParseException(
+                throw BootstrapDiagnostics.exception(
+                        DiagnosticCode.BIND_CONTROLLER,
+                        controllerType.getName(),
                         "@ScenarioController returns must not be blank on " + controllerType.getName());
             }
             keys.add(key);

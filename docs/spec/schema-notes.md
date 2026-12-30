@@ -80,7 +80,7 @@ The following are enforced when a document is loaded, at bootstrap (startup or h
 | `start` names a key of `steps` | §3 | cross-reference to sibling keys |
 | `next` and `goto.step` name a step of the same scenario | §4, §12 | cross-reference |
 | `call.id` and `details` scenario name a registered scenario | §4.2, §13.10 | needs the set of all loaded documents |
-| `scenario` action `id` names a registered scenario | §12, §15 | planned for bootstrap (today only `call` and `details` are checked) |
+| `scenario` action `id` names a registered scenario | §12, §15 | needs the set of all loaded documents |
 | Scenario `id` equals the bound controller id | §3, §15 | Java binding |
 | Row ids unique across a step's `body` and `actions`; header row ids unique within the header | §6.2, §7.1 | uniqueness across nested values |
 | At most one `poll`/`quiz` per step body | §10.8 | counting across rows (and across expanded fragments) |

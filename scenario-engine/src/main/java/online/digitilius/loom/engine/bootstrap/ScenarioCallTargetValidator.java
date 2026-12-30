@@ -20,14 +20,21 @@ import online.digitilius.loom.engine.model.ScenarioCallDefinition;
 import online.digitilius.loom.engine.model.ScenarioDefinition;
 import online.digitilius.loom.engine.model.ScenarioInputDefinition;
 import online.digitilius.loom.engine.model.ScenarioStep;
+import online.digitilius.loom.engine.model.action.CallScenarioAction;
+import online.digitilius.loom.engine.model.dsl.ScenarioButtonItem;
+import online.digitilius.loom.engine.model.dsl.ScenarioItem;
+import online.digitilius.loom.engine.model.dsl.ScenarioRow;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * Checks that every step {@code call} and choice {@code input.details} names a scenario that is registered.
+ * Checks that every step {@code call}, {@code scenario} action, and choice {@code input.details}
+ * names a scenario that is registered.
  *
  * <p>Unlike the invariants {@link ScenarioModelValidator} checks, a call target is another
  * scenario rather than something inside the definition holding it, so it cannot be resolved while
@@ -78,6 +85,7 @@ final class ScenarioCallTargetValidator {
 
     static void validateDefinition(ScenarioDefinition definition, Predicate<String> scenarioRegistered) {
         String scenarioId = definition.id();
+        validateScenarioActions(definition.header(), scenarioRegistered, scenarioId, null, "header");
         for (Map.Entry<String, ScenarioStep> entry : definition.steps().entrySet()) {
             ScenarioStep step = entry.getValue();
             String stepId = entry.getKey();
@@ -101,6 +109,40 @@ final class ScenarioCallTargetValidator {
                         "Choice details",
                         "steps." + stepId + ".input.details");
             }
+            validateScenarioActions(
+                    step.body(), scenarioRegistered, scenarioId, stepId, "steps." + stepId + ".body");
+            validateScenarioActions(
+                    step.actions(), scenarioRegistered, scenarioId, stepId, "steps." + stepId + ".actions");
+        }
+    }
+
+    private static void validateScenarioActions(
+            List<ScenarioRow> rows,
+            Predicate<String> scenarioRegistered,
+            String scenarioId,
+            String stepId,
+            String sectionPath
+    ) {
+        if (rows == null) {
+            return;
+        }
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+            List<ScenarioItem> items = rows.get(rowIndex).items();
+            for (int itemIndex = 0; itemIndex < items.size(); itemIndex++) {
+                if (!(items.get(itemIndex) instanceof ScenarioButtonItem button)
+                        || !(button.action() instanceof CallScenarioAction action)) {
+                    continue;
+                }
+                String path = BootstrapDiagnostics.rowItemPath(sectionPath, rowIndex, itemIndex)
+                        + ".button.action.id";
+                requireKnownScenario(
+                        scenarioRegistered,
+                        scenarioId,
+                        stepId,
+                        action.id(),
+                        "Scenario action",
+                        path);
+            }
         }
     }
 
@@ -113,10 +155,14 @@ final class ScenarioCallTargetValidator {
         if (target != null && (target.equals(scenarioId) || scenarioRegistered.test(target))) {
             return;
         }
-        throw new ScenarioParseException(
+        String stepClause = stepId == null ? "" : " step=" + stepId;
+        throw BootstrapDiagnostics.exception(
+                DiagnosticCode.REF_SCENARIO,
+                scenarioId,
+                path,
                 label + " references unknown scenario: " + target
                         + " in scenario=" + scenarioId
-                        + " step=" + stepId
+                        + stepClause
                         + " path=" + path);
     }
 }

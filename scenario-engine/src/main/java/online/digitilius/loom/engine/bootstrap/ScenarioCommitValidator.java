@@ -26,6 +26,7 @@ import online.digitilius.loom.engine.model.action.InvokeAction;
 import online.digitilius.loom.engine.model.dsl.ScenarioButtonItem;
 import online.digitilius.loom.engine.model.dsl.ScenarioItem;
 import online.digitilius.loom.engine.model.dsl.ScenarioRow;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.parse.ScenarioRegistry;
 import online.digitilius.loom.engine.registry.ScenarioHandlerMethod;
@@ -62,15 +63,18 @@ final class ScenarioCommitValidator {
             if (input != null && input.commit() != null && !input.commit().isBlank()) {
                 Optional<ScenarioHandlerMethod> handler = actions.apply(input.commit());
                 if (handler.isEmpty()) {
-                    throw new ScenarioParseException(
+                    throw BootstrapDiagnostics.exception(
+                            DiagnosticCode.BIND_COMMIT,
+                            definition.id(),
+                            "steps." + stepId + ".input.commit",
                             "Commit action not found: name=" + input.commit()
                                     + " scenario=" + definition.id()
                                     + " step=" + stepId);
                 }
                 validateCommitHandler(input, handler.get(), definition.id(), stepId);
             }
-            validateInvokeTargets(definition.id(), stepId, step.body(), actions);
-            validateInvokeTargets(definition.id(), stepId, step.actions(), actions);
+            validateInvokeTargets(definition.id(), stepId, step.body(), "steps." + stepId + ".body", actions);
+            validateInvokeTargets(definition.id(), stepId, step.actions(), "steps." + stepId + ".actions", actions);
         }
     }
 
@@ -78,11 +82,14 @@ final class ScenarioCommitValidator {
             String scenarioId,
             String stepId,
             List<ScenarioRow> rows,
+            String sectionPath,
             Function<String, Optional<ScenarioHandlerMethod>> actions
     ) {
-        for (ScenarioRow row : rows) {
-            for (ScenarioItem item : row.items()) {
-                if (!(item instanceof ScenarioButtonItem button) || !(button.action() instanceof InvokeAction invoke)) {
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+            List<ScenarioItem> items = rows.get(rowIndex).items();
+            for (int itemIndex = 0; itemIndex < items.size(); itemIndex++) {
+                if (!(items.get(itemIndex) instanceof ScenarioButtonItem button)
+                        || !(button.action() instanceof InvokeAction invoke)) {
                     continue;
                 }
                 Optional<ScenarioHandlerMethod> handler = actions.apply(invoke.name());
@@ -91,7 +98,11 @@ final class ScenarioCommitValidator {
                 }
                 Method method = handler.get().method();
                 if (HandlerMethodSupport.declaresValueParameter(method)) {
-                    throw new ScenarioParseException(
+                    throw BootstrapDiagnostics.exception(
+                            DiagnosticCode.BIND_COMMIT,
+                            scenarioId,
+                            BootstrapDiagnostics.rowItemPath(sectionPath, rowIndex, itemIndex)
+                                    + ".button.action.name",
                             "Invoke action " + invoke.name() + " references value-parameter handler "
                                     + handlerLabel(method)
                                     + ": scenario=" + scenarioId + " step=" + stepId);
@@ -181,7 +192,10 @@ final class ScenarioCommitValidator {
             String scenarioId,
             String stepId
     ) {
-        return new ScenarioParseException(
+        return BootstrapDiagnostics.exception(
+                DiagnosticCode.BIND_COMMIT,
+                scenarioId,
+                "steps." + stepId + ".input.commit",
                 "Commit handler " + handlerLabel(method)
                         + " must declare exactly one value parameter of type " + expected
                         + " for input type " + inputType
@@ -198,10 +212,12 @@ final class ScenarioCommitValidator {
         try {
             raw = Class.forName(className);
         } catch (ClassNotFoundException ex) {
-            throw new ScenarioParseException("Choice enum class not found: " + className);
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_SOURCE, className, "Choice enum class not found: " + className);
         }
         if (!raw.isEnum()) {
-            throw new ScenarioParseException("Choice source class is not an enum: " + className);
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_SOURCE, className, "Choice source class is not an enum: " + className);
         }
         return (Class<? extends Enum<?>>) raw;
     }

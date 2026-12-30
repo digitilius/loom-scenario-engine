@@ -1,0 +1,7 @@
+id: home
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - text: "Home"

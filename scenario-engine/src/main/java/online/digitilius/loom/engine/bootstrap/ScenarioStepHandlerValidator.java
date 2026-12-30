@@ -17,6 +17,7 @@
 package online.digitilius.loom.engine.bootstrap;
 
 import online.digitilius.loom.engine.model.ScenarioDefinition;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 import online.digitilius.loom.engine.registry.ScenarioHandlerMethod;
 import online.digitilius.loom.engine.registry.ScenarioHandlerRegistry;
@@ -76,8 +77,11 @@ final class ScenarioStepHandlerValidator {
             String method = handler == null || handler.method() == null
                     ? "unknown"
                     : handler.method().getDeclaringClass().getName() + "#" + handler.method().getName();
-            throw new ScenarioParseException(annotation + " \"" + entry.getKey() + "\" on " + method
-                    + " does not match a step of scenario " + definition.id());
+            throw BootstrapDiagnostics.exception(
+                    DiagnosticCode.BIND_STEP_HANDLER,
+                    definition.id(),
+                    annotation + " \"" + entry.getKey() + "\" on " + method
+                            + " does not match a step of scenario " + definition.id());
         }
     }
 

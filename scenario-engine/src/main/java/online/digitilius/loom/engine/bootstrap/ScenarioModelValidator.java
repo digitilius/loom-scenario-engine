@@ -26,6 +26,7 @@ import online.digitilius.loom.engine.model.dsl.ScenarioPollItem;
 import online.digitilius.loom.engine.model.dsl.ScenarioQuizItem;
 import online.digitilius.loom.engine.model.dsl.ScenarioRow;
 import online.digitilius.loom.engine.model.dsl.ScenarioToastSlotItem;
+import online.digitilius.loom.engine.parse.DiagnosticCode;
 import online.digitilius.loom.engine.parse.ScenarioParseException;
 
 import java.util.List;
@@ -75,7 +76,7 @@ final class ScenarioModelValidator {
     static void validate(ScenarioDefinition definition) {
         String scenarioId = definition.id();
         if (scenarioId == null || scenarioId.isBlank()) {
-            throw new ScenarioParseException("Scenario id must not be blank");
+            throw fail(DiagnosticCode.YAML_REQUIRED, "", "id", "Scenario id must not be blank");
         }
         Map<String, ScenarioStep> steps = definition.steps();
         validateStart(definition.startStepId(), steps, scenarioId);
@@ -87,11 +88,17 @@ final class ScenarioModelValidator {
 
     private static void validateStart(String start, Map<String, ScenarioStep> steps, String scenarioId) {
         if (start == null || start.isBlank()) {
-            throw new ScenarioParseException(
+            throw fail(
+                    DiagnosticCode.YAML_REQUIRED,
+                    scenarioId,
+                    "start",
                     "Start step id must not be blank in scenario=" + scenarioId + " path=start");
         }
         if (!steps.containsKey(start)) {
-            throw new ScenarioParseException(
+            throw fail(
+                    DiagnosticCode.REF_START,
+                    scenarioId,
+                    "start",
                     "Start step not found: " + start + " in scenario=" + scenarioId + " path=start");
         }
     }
@@ -103,7 +110,10 @@ final class ScenarioModelValidator {
         String stepPath = "steps." + stepId;
         String next = step.next();
         if (next != null && !stepIds.contains(next)) {
-            throw new ScenarioParseException(
+            throw fail(
+                    DiagnosticCode.REF_STEP,
+                    scenarioId,
+                    stepPath + ".next",
                     "Step next references unknown step: " + next
                             + " in scenario=" + scenarioId
                             + " step=" + stepId
@@ -111,7 +121,10 @@ final class ScenarioModelValidator {
         }
         ScenarioInputDefinition input = step.input();
         if (input != null && input.details() != null && next != null) {
-            throw new ScenarioParseException(
+            throw fail(
+                    DiagnosticCode.ROW_SHAPE,
+                    scenarioId,
+                    stepPath + ".next",
                     "Step next is not allowed when input.details is set in scenario=" + scenarioId
                             + " step=" + stepId
                             + " path=" + stepPath + ".next");
@@ -121,7 +134,10 @@ final class ScenarioModelValidator {
         validateRows(step.body(), scenarioId, stepId, stepPath + ".body", RowKind.BODY);
         validateRows(step.actions(), scenarioId, stepId, stepPath + ".actions", RowKind.ACTIONS);
         if (countToastSlots(step.body()) > 1) {
-            throw new ScenarioParseException(
+            throw fail(
+                    DiagnosticCode.ROW_SHAPE,
+                    scenarioId,
+                    stepPath + ".body",
                     "Frame must contain at most one toast placeholder in scenario=" + scenarioId
                             + " step=" + stepId
                             + " path=" + stepPath + ".body");
@@ -141,7 +157,10 @@ final class ScenarioModelValidator {
                         || stepIds.contains(gotoAction.step())) {
                     continue;
                 }
-                throw new ScenarioParseException(
+                throw fail(
+                        DiagnosticCode.REF_STEP,
+                        scenarioId,
+                        path + "[" + rowIndex + "].items[" + itemIndex + "]",
                         "Button goto references unknown step: " + gotoAction.step()
                                 + " in scenario=" + scenarioId
                                 + " step=" + stepId
@@ -170,24 +189,36 @@ final class ScenarioModelValidator {
                 ScenarioItem item = items.get(itemIndex);
                 String itemPath = path + "[" + rowIndex + "].items[" + itemIndex + "]";
                 if (item instanceof ScenarioButtonItem && kind != RowKind.ACTIONS) {
-                    throw new ScenarioParseException(
+                    throw fail(
+                            DiagnosticCode.ROW_SHAPE,
+                            scenarioId,
+                            itemPath,
                             "Button items are allowed only in actions"
                                     + location(scenarioId, stepId)
                                     + " path=" + itemPath);
                 }
                 if (item instanceof ScenarioToastSlotItem && kind == RowKind.HEADER) {
-                    throw new ScenarioParseException(
+                    throw fail(
+                            DiagnosticCode.ROW_SHAPE,
+                            scenarioId,
+                            itemPath,
                             "Toast placeholder is not allowed in header in scenario=" + scenarioId
                                     + " path=" + itemPath);
                 }
                 if (item instanceof ScenarioPollItem || item instanceof ScenarioQuizItem) {
                     if (kind == RowKind.HEADER) {
-                        throw new ScenarioParseException(
+                        throw fail(
+                                DiagnosticCode.ROW_SHAPE,
+                                scenarioId,
+                                itemPath,
                                 "Poll and quiz items are not allowed in header in scenario=" + scenarioId
                                         + " path=" + itemPath);
                     }
                     if (kind != RowKind.BODY) {
-                        throw new ScenarioParseException(
+                        throw fail(
+                                DiagnosticCode.ROW_SHAPE,
+                                scenarioId,
+                                itemPath,
                                 "Poll and quiz items are allowed only in body"
                                         + location(scenarioId, stepId)
                                         + " path=" + itemPath);
@@ -197,18 +228,33 @@ final class ScenarioModelValidator {
                 }
             }
             if (pollOrQuizRow && items.size() != 1) {
-                throw new ScenarioParseException(
+                throw fail(
+                        DiagnosticCode.ROW_SHAPE,
+                        scenarioId,
+                        path + "[" + rowIndex + "].items",
                         "Poll or quiz must be the only item in its row"
                                 + location(scenarioId, stepId)
                                 + " path=" + path + "[" + rowIndex + "].items");
             }
         }
         if (kind == RowKind.BODY && pollCount > 1) {
-            throw new ScenarioParseException(
+            throw fail(
+                    DiagnosticCode.ROW_SHAPE,
+                    scenarioId,
+                    path,
                     "Step body must contain at most one poll or quiz item"
                             + location(scenarioId, stepId)
                             + " path=" + path);
         }
+    }
+
+    private static ScenarioParseException fail(
+            DiagnosticCode code,
+            String source,
+            String dottedPath,
+            String message
+    ) {
+        return BootstrapDiagnostics.exception(code, source, dottedPath, message);
     }
 
     private static String location(String scenarioId, String stepId) {
