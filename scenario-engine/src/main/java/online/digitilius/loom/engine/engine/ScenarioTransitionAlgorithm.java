@@ -320,6 +320,7 @@ public class ScenarioTransitionAlgorithm {
                                              int depth,
                                              List<ContextMutation> writes) {
         validateDeclaredReturns(stack.top().scenarioId(), data);
+        contextWriter.requireNoFrameWrites(stack, writes);
         if (stack.size() <= 1) {
             Optional<FrameFeedback> veto = exitCurrentStepVeto(stack, adapterContext);
             if (veto.isPresent()) {
@@ -343,6 +344,7 @@ public class ScenarioTransitionAlgorithm {
                                          ScenarioAdapterContext adapterContext,
                                          int depth,
                                          List<ContextMutation> writes) {
+        contextWriter.requireNoFrameWrites(stack, writes);
         Optional<FrameFeedback> veto = exitCurrentStepVeto(stack, adapterContext);
         if (veto.isPresent()) {
             return veto.get();
@@ -363,15 +365,14 @@ public class ScenarioTransitionAlgorithm {
     }
 
     /**
-     * Writes that belong to a {@code complete} or {@code exit} result. The exit hook has already
-     * run, so a veto never sees these writes and, when both touch the same key, the leaving result
-     * wins. Step and scenario writes still land on the frame that is about to be removed.
+     * Session writes that belong to a {@code complete} or {@code exit} result. The exit hook has
+     * already run, so a veto never sees these writes and, when both touch the same key, the leaving
+     * result wins. Step and scenario writes were rejected before the hook (spec §14.4).
      */
     private void applyLeavingWrites(ScenarioStack stack, List<ContextMutation> writes) {
         if (writes == null || writes.isEmpty()) {
             return;
         }
-        contextWriter.warnIfFrameWrites(stack, writes);
         contextWriter.applyResolved(stack, writes);
     }
 
