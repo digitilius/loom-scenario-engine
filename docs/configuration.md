@@ -22,8 +22,14 @@ The host application configures state, runtime identity, and channel policy.
 ## Starter-provided infrastructure
 
 Adding `scenario-engine-starter` activates auto-configuration when the core
-engine is present. It imports the engine component scan and provides shared
-beans including:
+engine is present. `EngineAutoConfiguration` imports `EngineConfiguration`
+(component scan) when the application has not already registered that
+`@Configuration` class. `ScenarioDiagnosticsAutoConfiguration` is a separate
+auto-configuration (ordered after the engine) so diagnostics still wire when
+the host imports `EngineConfiguration` manually while the starter remains on
+the classpath.
+
+Shared beans include:
 
 - scenario, controller, handler, fragment, and choice registries;
 - descriptor and fragment bootstrap;
@@ -327,6 +333,14 @@ on screen.
 The engine does not log. A host implements `ScenarioDiagnostics` or uses the
 starter composite. The factory that constructs `ScenarioEngine` should pass
 the same instance the transition algorithm factory already holds.
+
+When only `EngineConfiguration` is imported (no starter diagnostics
+auto-configuration), `ScenarioDiagnosticsConfiguration` registers
+`NoOpScenarioDiagnostics` as a `@Fallback` bean so `ScenarioTransitionAlgorithmFactory`
+and application factories can inject `ScenarioDiagnostics`. When the starter’s
+diagnostics auto-configuration runs, it replaces that fallback with the
+composite below (ignoring `NoOpScenarioDiagnostics` for
+`@ConditionalOnMissingBean`).
 
 The starter, when it activates, registers:
 

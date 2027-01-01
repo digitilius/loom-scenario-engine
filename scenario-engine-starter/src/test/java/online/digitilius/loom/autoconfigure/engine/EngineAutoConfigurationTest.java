@@ -33,6 +33,7 @@ class EngineAutoConfigurationTest {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
                     EngineAutoConfiguration.class,
+                    ScenarioDiagnosticsAutoConfiguration.class,
                     ScenarioMicrometerDiagnosticsAutoConfiguration.class))
             .withPropertyValues("scenario.engine.require-root=false");
 
@@ -45,7 +46,8 @@ class EngineAutoConfigurationTest {
             assertThat(context).hasSingleBean(ChoiceProviderRegistry.class);
             assertThat(context).hasSingleBean(Slf4jScenarioDiagnostics.class);
             assertThat(context).doesNotHaveBean(MicrometerScenarioDiagnostics.class);
-            assertThat(context.getBean(ScenarioDiagnostics.class)).isNotNull();
+            assertThat(context.getBean(ScenarioDiagnostics.class))
+                    .isInstanceOf(DeferredScenarioDiagnostics.class);
         });
     }
 
@@ -56,7 +58,8 @@ class EngineAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasSingleBean(MicrometerScenarioDiagnostics.class);
                     assertThat(context).hasSingleBean(Slf4jScenarioDiagnostics.class);
-                    assertThat(context.getBean(ScenarioDiagnostics.class)).isNotNull();
+                    assertThat(context.getBean(ScenarioDiagnostics.class))
+                            .isInstanceOf(DeferredScenarioDiagnostics.class);
                 });
     }
 
@@ -67,6 +70,8 @@ class EngineAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasSingleBean(EngineConfiguration.class);
                     assertThat(context).doesNotHaveBean(EngineAutoConfiguration.class);
+                    assertThat(context.getBean(ScenarioDiagnostics.class))
+                            .isInstanceOf(DeferredScenarioDiagnostics.class);
                 });
     }
 }

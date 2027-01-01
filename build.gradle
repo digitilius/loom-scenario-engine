@@ -24,7 +24,7 @@ plugins {
 
 group = 'online.digitilius.loom'
 version = providers.gradleProperty('releaseVersion')
-        .orElse('0.2.0-SNAPSHOT')
+        .orElse('0.2.1-SNAPSHOT')
         .get()
 
 def artifactMetadata = [

@@ -25,11 +25,11 @@ lifecycle.
 
 ## Add the dependency
 
-The version in this repository is `0.2.0-SNAPSHOT`. Maven Central has no
-`online.digitilius.loom` artifacts, so a `mavenCentral()` dependency
-does not resolve. GitHub releases `v0.1.0` and `v0.1.1` exist; their notes
-say private GitHub Packages, not Central. `0.1.2` was never released. See
-[CHANGELOG](../CHANGELOG.md).
+The version in this repository is `0.2.1-SNAPSHOT`. Released **`0.2.0`**
+artifacts (`scenario-engine`, `scenario-engine-starter`, `scenario-engine-max`,
+`scenario-engine-max-starter`) resolve from Maven Central with
+`online.digitilius.loom` coordinates. For source development, use a composite
+build (below) or `publishToMavenLocal`. See [CHANGELOG](../CHANGELOG.md).
 
 For source development, a Gradle composite build substitutes the local
 project. The version is not used for matching:
@@ -52,8 +52,29 @@ published to Maven local, and no repository entry changes. The
 [quickstart](../examples/quickstart/README.md) is wired exactly this way.
 
 A consumer that cannot include the build can run `./gradlew publishToMavenLocal`
-in this repository and depend on `0.2.0-SNAPSHOT` from `mavenLocal()`. That
+in this repository and depend on `0.2.1-SNAPSHOT` from `mavenLocal()`. That
 publishes only to the local Maven cache.
+
+Consumers that do not composite the build can depend on Central **`0.2.0`**:
+
+```gradle
+repositories { mavenCentral() }
+dependencies {
+    implementation 'online.digitilius.loom:scenario-engine-starter:0.2.0'
+}
+```
+
+## Manual `EngineConfiguration` import
+
+A host may `@Import(EngineConfiguration.class)` itself (for example when it
+builds `ScenarioEngine` through an application-owned factory with the full
+constructor argument list) while `scenario-engine-starter` stays on the
+classpath. Engine auto-configuration backs off in that case, but
+`ScenarioDiagnosticsAutoConfiguration` still runs and registers the SLF4J and
+optional Micrometer composite. Inject the same `ScenarioDiagnostics` bean into
+your factory as the quickstart does. With only the core module and a manual
+import, `NoOpScenarioDiagnostics` is registered as a Spring fallback bean.
+Details: [Configuration — Diagnostics](configuration.md#diagnostics).
 
 ## Create the root scenario
 

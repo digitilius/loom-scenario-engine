@@ -16,8 +16,10 @@ limitations under the License.
 
 # API stability
 
-Nothing from this repository is on Maven Central. `public` is still a promise
-to a host that builds from source. Not every public type is one: the runtime
+Core and starter artifacts `online.digitilius.loom:*` at **0.2.0** are on Maven
+Central. This repository’s development version is `0.2.1-SNAPSHOT` until the
+next release. `public` is still a promise to a host either way. Not every
+public type is one: the runtime
 is split across packages and several types are visible only because a sibling
 package calls them.
 
@@ -42,7 +44,7 @@ a deprecation cycle, a `CHANGELOG.md` entry, and a migration note.
 |------|-------|
 | Runtime | `ScenarioEngine`, `ScenarioTransitionAlgorithmFactory`, `InputEvent`, `EngineResult`, `HostEffect` |
 | Runtime identity | `ScenarioAdapterContext`, `ScenarioRuntimeContext` |
-| Diagnostics | `ScenarioDiagnostics`, `ScenarioFailure`, `ScenarioDispatchContext`, `ScenarioMdc`, `CompositeScenarioDiagnostics` |
+| Diagnostics | `ScenarioDiagnostics`, `NoOpScenarioDiagnostics`, `ScenarioFailure`, `ScenarioDispatchContext`, `ScenarioMdc`, `CompositeScenarioDiagnostics` |
 | Controllers | `@ScenarioController`, `@ScenarioDescriptor`, `@OnStepEnter`, `@OnStepExit`, `@Action`, `@ChoiceSource`, `ControllerContext`, `ControllerResult`, `VisibilityPatch`, `ScenarioContext` |
 | Model | everything in `model`, `model.action`, `model.dsl`, `model.fragment`, `model.text` |
 | Adapter kit | everything in `adapter`, plus `i18n.ScenarioRenderContext` and `i18n.ScenarioMessageResolver` |

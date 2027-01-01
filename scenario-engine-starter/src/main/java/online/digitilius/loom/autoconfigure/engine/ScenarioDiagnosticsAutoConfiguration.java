@@ -17,19 +17,23 @@
 package online.digitilius.loom.autoconfigure.engine;
 
 import online.digitilius.loom.engine.engine.CompositeScenarioDiagnostics;
+import online.digitilius.loom.engine.engine.NoOpScenarioDiagnostics;
 import online.digitilius.loom.engine.engine.ScenarioDiagnostics;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
 import java.util.ArrayList;
 import java.util.List;
 
-@Configuration(proxyBeanMethods = false)
-class ScenarioDiagnosticsAutoConfiguration {
+@AutoConfiguration(after = EngineAutoConfiguration.class)
+@ConditionalOnClass(ScenarioDiagnostics.class)
+@ConditionalOnMissingBean(value = ScenarioDiagnostics.class, ignored = NoOpScenarioDiagnostics.class)
+public class ScenarioDiagnosticsAutoConfiguration {
 
     private static final String MICROMETER_DIAGNOSTICS =
             "online.digitilius.loom.autoconfigure.engine.MicrometerScenarioDiagnostics";
@@ -42,7 +46,6 @@ class ScenarioDiagnosticsAutoConfiguration {
 
     @Bean
     @Primary
-    @ConditionalOnMissingBean(ScenarioDiagnostics.class)
     ScenarioDiagnostics scenarioDiagnostics(
             ObjectProvider<Slf4jScenarioDiagnostics> slf4j,
             ApplicationContext context

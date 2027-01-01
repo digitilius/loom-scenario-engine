@@ -16,10 +16,13 @@
 
 package online.digitilius.loom.engine;
 
+import online.digitilius.loom.ScenarioDiagnosticsConfiguration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 @Configuration
 @ComponentScan(basePackages = "online.digitilius.loom.engine")
+@Import(ScenarioDiagnosticsConfiguration.class)
 public class EngineConfiguration {
 }

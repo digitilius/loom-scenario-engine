@@ -28,7 +28,7 @@ import org.springframework.context.annotation.Import;
 @AutoConfiguration
 @ConditionalOnClass(EngineConfiguration.class)
 @ConditionalOnMissingBean(EngineConfiguration.class)
-@Import({EngineConfiguration.class, ScenarioDiagnosticsAutoConfiguration.class})
+@Import(EngineConfiguration.class)
 public final class EngineAutoConfiguration {
 }
 

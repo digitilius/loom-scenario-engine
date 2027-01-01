@@ -23,7 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
-@AutoConfiguration(after = EngineAutoConfiguration.class)
+@AutoConfiguration(after = ScenarioDiagnosticsAutoConfiguration.class)
 @ConditionalOnClass(MeterRegistry.class)
 class ScenarioMicrometerDiagnosticsAutoConfiguration {
 
