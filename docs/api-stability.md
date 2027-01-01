@@ -197,8 +197,10 @@ experimental L3/L4 entry points used by `loom-validate` and authoring MCP.
 `scenario-engine-mcp` is **experimental** and pre-1.0. It is not in the
 Maven Central 0.2.0 aggregation. `loom-mcp-authoring` is a stdio MCP
 server over the official SDK 2.2 legacy handshake. It depends on
-`scenario-engine` and `scenario-engine-validate`. Runtime tools
-(`loom_*`) are a later entrypoint of the same module.
+`scenario-engine` and `scenario-engine-validate`. Runtime embedding uses
+`LoomMcpRuntime`, `LoomMcpEngineFactory`, `LoomMcpLimits`, and
+`LoomMcpServer.start`. The host supplies the registry, store, engine
+factory, and controllers.
 
 ## Experimental Max modules
 

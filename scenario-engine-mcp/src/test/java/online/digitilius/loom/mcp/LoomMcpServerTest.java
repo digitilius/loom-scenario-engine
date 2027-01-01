@@ -17,7 +17,6 @@
 package online.digitilius.loom.mcp;
 
 import io.modelcontextprotocol.json.McpJsonDefaults;
-import io.modelcontextprotocol.server.McpServer;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -30,25 +29,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LoomMcpServerTest {
 
     @Test
-    void constructsZeroToolStdioServerSpecWithoutReadingStdin() {
+    void runRequiresAHostAndWritesNothingToStdout() {
         var stdin = new ByteArrayInputStream(new byte[0]);
         var stdout = new ByteArrayOutputStream();
 
-        var spec = LoomMcpServer.createStdioServerSpec(stdin, stdout);
-
-        assertThat(spec).isNotNull();
-        assertThat(stdout.size()).isZero();
-        assertThat(Thread.getAllStackTraces().keySet())
-                .noneMatch(thread -> thread.getName().startsWith("stdio-inbound"));
-    }
-
-    @Test
-    void runConstructsTheServerAndReturnsSuccess() {
-        var stdin = new ByteArrayInputStream(new byte[0]);
-        var stdout = new ByteArrayOutputStream();
-
-        assertThat(LoomMcpServer.run(new String[0], stdin, stdout)).isZero();
-        assertThat(LoomMcpServer.run(new String[] {"--ignored"}, stdin, stdout)).isZero();
+        assertThat(LoomMcpServer.run(new String[0], stdin, stdout)).isEqualTo(2);
         assertThat(stdout.size()).isZero();
     }
 

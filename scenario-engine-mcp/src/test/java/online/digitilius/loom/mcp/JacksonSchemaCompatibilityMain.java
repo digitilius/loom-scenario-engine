@@ -24,8 +24,6 @@ import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -52,8 +50,6 @@ public final class JacksonSchemaCompatibilityMain {
         if (!encoded.contains("\"ok\"")) {
             throw new IllegalStateException("MCP Jackson mapper failed: " + encoded);
         }
-
-        LoomMcpServer.createStdioServerSpec(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
 
         var validator = McpJsonDefaults.getSchemaValidator();
         Map<String, Object> schema = Map.of(

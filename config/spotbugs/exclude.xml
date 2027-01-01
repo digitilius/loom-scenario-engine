@@ -40,6 +40,7 @@
             <Class name="online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithm"/>
             <Class name="online.digitilius.loom.engine.engine.ScenarioTransitionAlgorithmFactory"/>
             <Class name="online.digitilius.loom.engine.store.FileScenarioStoreFactory"/>
+            <Class name="online.digitilius.loom.mcp.LoomMcpRuntime"/>
             <Class name="online.digitilius.loom.autoconfigure.engine.MicrometerScenarioDiagnostics"/>
         </Or>
     </Match>
