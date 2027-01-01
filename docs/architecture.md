@@ -38,6 +38,9 @@ scenario-engine-max
 scenario-engine-max-starter
 └── Max adapter Spring Boot auto-configuration (experimental)
 
+scenario-engine-validate
+└── loom-validate CLI for L0–L2 YAML checks (experimental, not in 0.2.0)
+
 examples/quickstart
 └── standalone composite-build consumer (not a published module)
 
@@ -48,6 +51,12 @@ examples/cafe
 The core package remains independent of a particular messaging or UI
 channel. The starter adds Spring discovery and lifecycle but does not choose
 a store or create per-user engines.
+
+`scenario-engine-validate` depends on `scenario-engine` only. It wraps
+`ScenarioDocuments` as the `loom-validate` process for agents, pre-commit,
+and CI. It does not start Spring and does not load application controllers.
+L3 binding catalogs and L4 dry-run are coming soon. Usage, exit codes, and
+output formats are in [Validate scenario YAML](validate.md).
 
 ## Bootstrap
 
@@ -280,6 +289,7 @@ an updated DSL reference and migration analysis.
 ## Documentation ownership
 
 - YAML syntax and runtime semantics: [Scenario DSL reference](scenario-dsl.md)
+- Collect-all YAML checks without Spring: [Validate scenario YAML](validate.md)
 - Controller API: [Controllers](controllers.md)
 - Host boundary: [Adapter kit](adapter-kit.md)
 - Beans, properties, stores: [Configuration](configuration.md)
