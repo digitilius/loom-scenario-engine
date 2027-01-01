@@ -59,6 +59,11 @@ class ValidateCliTest {
             "main",
             "resources",
             "scenarios");
+    private static final Path CAFE_BINDINGS = Path.of(
+            "..",
+            "examples",
+            "cafe",
+            "bindings.yaml");
     private static final Path INSTALL_SCRIPT = Path.of(
             "build",
             "install",
@@ -75,7 +80,88 @@ class ValidateCliTest {
 
         assertThat(cli.exitCode()).isZero();
         assertThat(cli.stdout()).isEqualTo(expected.toJson());
+        assertThat(cli.stdout()).doesNotContain("\"bindings\"");
         assertThat(cli.stderr()).isEmpty();
+    }
+
+    @Test
+    void cafeBindingsCatalogChecksHostNames() {
+        assumePathExists(CAFE_SCENARIOS);
+        assumePathExists(CAFE_BINDINGS);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                CAFE_SCENARIOS.toString(),
+                "--bindings",
+                CAFE_BINDINGS.toString(),
+                "--level",
+                "bindings",
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stderr()).isEmpty();
+        assertThat(cli.stdout()).contains("\"ok\":true");
+        assertThat(cli.stdout()).contains("\"level\":\"bindings\"");
+        assertThat(cli.stdout()).contains("\"bindings\":\"checked\"");
+        assertThat(cli.stdout()).contains("\"dryRun\":null");
+        assertThat(cli.stdout()).doesNotContain("BIND_");
+    }
+
+    @Test
+    void cafeWithoutCatalogDoesNotEmitBindCodes() {
+        assumePathExists(CAFE_SCENARIOS);
+
+        CliResult cli = runCli("--scenarios", CAFE_SCENARIOS.toString(), "--level", "set", "--format", "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).doesNotContain("BIND_");
+        assertThat(cli.stdout()).doesNotContain("\"bindings\"");
+    }
+
+    @Test
+    void missingCafeLoadNameReportsBindLoad(@TempDir Path dir) throws IOException {
+        assumePathExists(CAFE_SCENARIOS);
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(catalog, """
+                scenarios:
+                  home:
+                    controller: true
+                    actions: [refresh]
+                    loads: []
+                    sources: []
+                  catalog:
+                    controller: true
+                    loads: [cartButton]
+                    sources: [menu-categories]
+                  items:
+                    controller: true
+                    loads: [cartButton]
+                    sources: [menu-items]
+                  item:
+                    controller: true
+                    actions: [add-line]
+                  cart:
+                    controller: true
+                    actions: [line-inc, line-dec, line-remove, go-checkout, clear-cart]
+                    sources: [cart-lines]
+                  checkout:
+                    controller: true
+                    actions: [skip-note, place-order]
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                CAFE_SCENARIOS.toString(),
+                "--bindings",
+                catalog.toString(),
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isEqualTo(1);
+        assertThat(cli.stdout()).contains("BIND_LOAD");
+        assertThat(cli.stdout()).contains("/steps/welcome/load");
+        assertThat(cli.stdout()).contains("\"bindings\":\"checked\"");
     }
 
     @ParameterizedTest
@@ -177,12 +263,12 @@ class ValidateCliTest {
     }
 
     @Test
-    void bindingsFlagRejected() {
-        CliResult cli = runCli("--bindings", "cat.yaml", "--scenarios", "x.yaml");
+    void missingBindingsFileReturnsUsageError() {
+        CliResult cli = runCli("--bindings", "missing-catalog.yaml", "--scenarios", "x.yaml");
 
         assertThat(cli.exitCode()).isEqualTo(2);
         assertThat(cli.stdout()).isEmpty();
-        assertThat(cli.stderr()).contains("--bindings is not available yet");
+        assertThat(cli.stderr()).contains("Cannot read --bindings");
     }
 
     @Test
@@ -211,6 +297,7 @@ class ValidateCliTest {
 
         assertThat(cli.exitCode()).isZero();
         assertThat(cli.stdout()).contains("scenarios: 0");
+        assertThat(cli.stdout()).contains("bindings: skipped");
         assertThat(cli.stdout()).contains("ok: true");
     }
 
@@ -302,11 +389,249 @@ class ValidateCliTest {
     }
 
     @Test
-    void bindingsLevelRejected() {
+    void bindingsLevelRequiresCatalog() {
         CliResult cli = runCli("--scenarios", "x.yaml", "--level", "bindings");
 
         assertThat(cli.exitCode()).isEqualTo(2);
-        assertThat(cli.stderr()).contains("--level bindings is not available yet");
+        assertThat(cli.stdout()).isEmpty();
+        assertThat(cli.stderr()).contains("--level bindings requires --bindings FILE");
+    }
+
+    @Test
+    void invokeWithoutCatalogNameIsWarning(@TempDir Path dir) throws IOException {
+        Path scenario = dir.resolve("scenario-home.yaml");
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(scenario, """
+                id: home
+                start: welcome
+                steps:
+                  welcome:
+                    body: []
+                    actions:
+                      - row:
+                          - button:
+                              text: Refresh
+                              action:
+                                type: invoke
+                                name: refresh
+                """);
+        Files.writeString(catalog, """
+                scenarios:
+                  home:
+                    controller: true
+                    actions: []
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                scenario.toString(),
+                "--bindings",
+                catalog.toString(),
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).contains("BIND_INVOKE_UNDECLARED");
+        assertThat(cli.stdout()).contains("\"severity\":\"warning\"");
+        assertThat(cli.stdout()).contains("/steps/welcome/actions/0/row/0/button/action/name");
+        assertThat(cli.stdout()).contains("\"ok\":true");
+    }
+
+    @Test
+    void missingControllerReportsBindController(@TempDir Path dir) throws IOException {
+        Path scenario = dir.resolve("scenario-home.yaml");
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(scenario, """
+                id: home
+                start: welcome
+                steps:
+                  welcome:
+                    body: []
+                """);
+        Files.writeString(catalog, """
+                scenarios:
+                  other:
+                    controller: true
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                scenario.toString(),
+                "--bindings",
+                catalog.toString(),
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isEqualTo(1);
+        assertThat(cli.stdout()).contains("BIND_CONTROLLER");
+        assertThat(cli.stdout()).contains("\"pointer\":\"/id\"");
+    }
+
+    @Test
+    void missingCommitAndSourceReportBindCodes(@TempDir Path dir) throws IOException {
+        Path scenario = dir.resolve("scenario-form.yaml");
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(scenario, """
+                id: form
+                start: ask
+                steps:
+                  ask:
+                    body: []
+                    input:
+                      type: choice
+                      target: picked
+                      source: menu
+                      commit: save
+                """);
+        Files.writeString(catalog, """
+                scenarios:
+                  form:
+                    controller: true
+                    actions: []
+                    commit: []
+                    sources: []
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                scenario.toString(),
+                "--bindings",
+                catalog.toString(),
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isEqualTo(1);
+        assertThat(cli.stdout()).contains("BIND_COMMIT");
+        assertThat(cli.stdout()).contains("/steps/ask/input/commit");
+        assertThat(cli.stdout()).contains("BIND_SOURCE");
+        assertThat(cli.stdout()).contains("/steps/ask/input/source");
+    }
+
+    @Test
+    void catalogStepHandlerAndContextKeyAreChecked(@TempDir Path dir) throws IOException {
+        Path scenario = dir.resolve("scenario-home.yaml");
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(scenario, """
+                id: home
+                start: welcome
+                steps:
+                  welcome:
+                    body:
+                      - row:
+                          - field:
+                              source: cart.count
+                              label: Count
+                """);
+        Files.writeString(catalog, """
+                scenarios:
+                  home:
+                    controller: true
+                    stepHandlers: [missing]
+                    contextKeys: []
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                scenario.toString(),
+                "--bindings",
+                catalog.toString(),
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isEqualTo(1);
+        assertThat(cli.stdout()).contains("BIND_STEP_HANDLER");
+        assertThat(cli.stdout()).contains("BIND_CONTEXT_KEY");
+        assertThat(cli.stdout()).contains("/steps/welcome/body/0/row/0/field/source");
+    }
+
+    @Test
+    void enumSourceIsNotResolvedWithoutClasspath(@TempDir Path dir) throws IOException {
+        Path scenario = dir.resolve("scenario-home.yaml");
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(scenario, """
+                id: home
+                start: welcome
+                steps:
+                  welcome:
+                    body: []
+                    input:
+                      type: choice
+                      target: picked
+                      source:
+                        enum: com.example.MissingKind
+                """);
+        Files.writeString(catalog, """
+                scenarios:
+                  home:
+                    controller: true
+                    enums: []
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                scenario.toString(),
+                "--bindings",
+                catalog.toString(),
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).doesNotContain("BIND_SOURCE");
+        assertThat(cli.stdout()).contains("\"ok\":true");
+    }
+
+    @Test
+    void invalidBindingsYamlReturnsUsageError(@TempDir Path dir) throws IOException {
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(catalog, "scenarios: []\n");
+
+        CliResult cli = runCli(
+                "--scenarios",
+                dir.resolve("scenario-home.yaml").toString(),
+                "--bindings",
+                catalog.toString());
+
+        assertThat(cli.exitCode()).isEqualTo(2);
+        assertThat(cli.stdout()).isEmpty();
+        assertThat(cli.stderr()).contains("scenarios must be a mapping");
+    }
+
+    @Test
+    void textFormatReportsBindingsChecked(@TempDir Path dir) throws IOException {
+        Path scenario = dir.resolve("scenario-home.yaml");
+        Path catalog = dir.resolve("bindings.yaml");
+        Files.writeString(scenario, """
+                id: home
+                start: welcome
+                steps:
+                  welcome:
+                    body: []
+                """);
+        Files.writeString(catalog, """
+                scenarios:
+                  home:
+                    controller: true
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                scenario.toString(),
+                "--bindings",
+                catalog.toString(),
+                "--format",
+                "text");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).contains("bindings: checked");
+        assertThat(cli.stdout()).contains("ok: true");
+    }
+
+    @Test
+    void classpathFlagIsUnknown() {
+        CliResult cli = runCli("--scenarios", "x.yaml", "--classpath", "lib");
+
+        assertThat(cli.exitCode()).isEqualTo(2);
+        assertThat(cli.stderr()).contains("Unknown option: --classpath");
     }
 
     @Test
