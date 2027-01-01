@@ -1,0 +1,63 @@
+/*
+ * Copyright 2026 Stanislav Makarov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'online.digitilius.loom.examples'
+version = '0.2.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+application {
+    mainClass = 'online.digitilius.loom.examples.mcp.host.McpHostMain'
+    applicationName = 'mcp-host'
+}
+
+dependencies {
+    implementation 'online.digitilius.loom:scenario-engine:0.2.0-SNAPSHOT'
+    implementation 'online.digitilius.loom:scenario-engine-mcp:0.2.0-SNAPSHOT'
+    implementation 'io.modelcontextprotocol.sdk:mcp-core:2.2.1'
+
+    testImplementation platform('org.junit:junit-bom:6.0.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core:3.27.3'
+    testImplementation 'io.modelcontextprotocol.sdk:mcp-core:2.2.1'
+    testImplementation 'io.modelcontextprotocol.sdk:mcp-json-jackson3:2.2.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+def loomMcpJar = gradle.includedBuilds.first().task(':scenario-engine-mcp:jar')
+
+tasks.named('compileJava') {
+    dependsOn loomMcpJar
+}
+
+test {
+    useJUnitPlatform()
+    dependsOn loomMcpJar
+    dependsOn tasks.named('installDist')
+}

@@ -54,6 +54,10 @@ jobs:
         working-directory: examples/agent-authoring
         run: ../../gradlew build
 
+      - name: Build the MCP host example
+        working-directory: examples/mcp-host
+        run: ../../gradlew build
+
   mcp-jackson-3-2-3:
     runs-on: ubuntu-latest
     timeout-minutes: 30

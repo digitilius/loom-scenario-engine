@@ -1,0 +1,15 @@
+id: snack
+start: menu
+
+steps:
+  menu:
+    body:
+      - row:
+          - text: "Snack corner"
+    actions:
+      - row:
+          - button:
+              text: "Home"
+              action:
+                type: scenario
+                id: home
