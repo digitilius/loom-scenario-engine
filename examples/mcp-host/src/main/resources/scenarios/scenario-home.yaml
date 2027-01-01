@@ -1,0 +1,77 @@
+id: home
+start: menu
+
+steps:
+  menu:
+    body:
+      - row:
+          - text: "Demo menu (MCP host example)"
+    actions:
+      - row:
+          - button:
+              text: "Ask"
+              action:
+                type: goto
+                step: ask
+          - button:
+              text: "Pick"
+              action:
+                type: goto
+                step: pick
+          - button:
+              text: "Snacks"
+              action:
+                type: scenario
+                id: snack
+          - button:
+              text: "Leave"
+              action:
+                type: exit
+  ask:
+    next: done
+    body:
+      - row:
+          - text: "What is your name?"
+    input:
+      type: text
+      target: user.name
+      prompt:
+        text: "Type your name:"
+    actions:
+      - row:
+          - button:
+              text: "Back"
+              action:
+                type: goto
+                step: menu
+  pick:
+    next: done
+    body:
+      - row:
+          - text: "Choose an item"
+    input:
+      type: choice
+      target: item
+      source:
+        options:
+          - value: a
+            text: Alpha
+          - value: b
+            text: Beta
+    actions:
+      - row:
+          - button:
+              text: "Back"
+              action:
+                type: goto
+                step: menu
+  done:
+    body:
+      - row:
+          - text: "Thanks for trying the MCP host."
+    actions:
+      - row:
+          - button:
+              text: "Leave"
+              action:
+                type: exit
