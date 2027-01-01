@@ -1,0 +1,208 @@
+/*
+ * Copyright 2026 Stanislav Makarov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+plugins {
+    id 'application'
+}
+
+base {
+    archivesName = 'scenario-engine-mcp'
+}
+
+application {
+    mainClass = 'online.digitilius.loom.mcp.LoomMcpServer'
+    applicationName = 'loom-mcp'
+}
+
+def toolsJacksonOverride = providers.gradleProperty('toolsJacksonVersion')
+
+dependencies {
+    implementation project(':scenario-engine')
+    implementation libs.mcp.core
+    implementation libs.mcp.json.jackson3
+    implementation libs.slf4j.api
+
+    // Compatibility job only: prefer Jackson 3.2.3 on this invocation. Constraints are not
+    // resolutionStrategy.force and stay out of the default graph and the published POM.
+    if (toolsJacksonOverride.isPresent()) {
+        def alignedJackson = toolsJacksonOverride.get()
+        constraints {
+            implementation "tools.jackson.core:jackson-databind:${alignedJackson}"
+            implementation "tools.jackson.core:jackson-core:${alignedJackson}"
+            implementation "tools.jackson.dataformat:jackson-dataformat-yaml:${alignedJackson}"
+        }
+    }
+
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+test {
+    useJUnitPlatform()
+}
+
+def resolvedRuntimeComponent = { String group, String name ->
+    configurations.runtimeClasspath.incoming.resolutionResult.allComponents.find { component ->
+        def id = component.id
+        id instanceof ModuleComponentIdentifier && id.group == group && id.module == name
+    }
+}
+
+tasks.register('printMcpResolvedVersions') {
+    group = 'verification'
+    description = 'Prints resolved MCP, Jackson, SLF4J, and json-schema-validator versions.'
+    doLast {
+        configurations.runtimeClasspath.resolve()
+        [
+                ['io.modelcontextprotocol.sdk', 'mcp-core'],
+                ['io.modelcontextprotocol.sdk', 'mcp-json-jackson3'],
+                ['tools.jackson.core', 'jackson-databind'],
+                ['tools.jackson.core', 'jackson-core'],
+                ['com.fasterxml.jackson.core', 'jackson-annotations'],
+                ['com.networknt', 'json-schema-validator'],
+                ['org.slf4j', 'slf4j-api'],
+                ['org.springframework.boot', 'spring-boot']
+        ].each { coords ->
+            def component = resolvedRuntimeComponent(coords[0], coords[1])
+            if (component == null) {
+                logger.lifecycle("${coords[0]}:${coords[1]} = <absent>")
+            } else {
+                logger.lifecycle("${coords[0]}:${coords[1]} = ${component.moduleVersion.version}")
+            }
+        }
+        if (toolsJacksonOverride.isPresent()) {
+            def jackson = resolvedRuntimeComponent('tools.jackson.core', 'jackson-databind')
+            if (jackson == null || jackson.moduleVersion.version != toolsJacksonOverride.get()) {
+                throw new GradleException(
+                        "Expected tools.jackson.core:jackson-databind ${toolsJacksonOverride.get()} " +
+                                "but resolved ${jackson?.moduleVersion?.version}")
+            }
+        }
+    }
+}
+
+tasks.register('checkNoSpringAiOnRuntimeClasspath') {
+    group = 'verification'
+    description = 'Fails if any org.springframework.ai artifact is on the MCP runtime classpath.'
+    doLast {
+        configurations.runtimeClasspath.resolve()
+        def offenders = configurations.runtimeClasspath.incoming.resolutionResult.allComponents.findAll { component ->
+            def id = component.id
+            if (!(id instanceof ModuleComponentIdentifier)) {
+                return false
+            }
+            id.group == 'org.springframework.ai' || id.group.startsWith('org.springframework.ai.')
+                    || id.module.contains('spring-ai')
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException(
+                    'org.springframework.ai artifacts must not appear on scenario-engine-mcp runtime classpath: '
+                            + offenders.collect { it.id.displayName }.join(', '))
+        }
+        logger.lifecycle('scenario-engine-mcp runtime classpath contains no org.springframework.ai artifacts')
+    }
+}
+
+tasks.register('checkMcpPom') {
+    group = 'verification'
+    description = 'Fails if the generated POM forces Jackson or introduces Spring Boot.'
+    dependsOn tasks.named('generatePomFileForJavaMavenPublication')
+    doLast {
+        def pomFile = tasks.named('generatePomFileForJavaMavenPublication', GenerateMavenPom).get().destination
+        def pom = pomFile.getText('UTF-8')
+        if (pom.contains('org.springframework.boot') || pom.contains('spring-boot')) {
+            throw new GradleException("scenario-engine-mcp POM must not mention Spring Boot:\n${pom}")
+        }
+        if (pom.contains('org.springframework.ai') || pom.contains('spring-ai')) {
+            throw new GradleException("scenario-engine-mcp POM must not mention Spring AI:\n${pom}")
+        }
+        if (pom.contains('tools.jackson') || pom.contains('jackson-databind')) {
+            throw new GradleException(
+                    "scenario-engine-mcp POM must not pin or force Jackson; leave it transitive:\n${pom}")
+        }
+        logger.lifecycle("scenario-engine-mcp POM has no forced Jackson and no Spring Boot:\n${pomFile}")
+    }
+}
+
+def jacksonCompatibilityClasspath = { String jacksonVersion, String annotationsVersion ->
+    def jackson = configurations.detachedConfiguration(
+            dependencies.create("tools.jackson.core:jackson-databind:${jacksonVersion}"),
+            dependencies.create("tools.jackson.core:jackson-core:${jacksonVersion}"),
+            dependencies.create("tools.jackson.dataformat:jackson-dataformat-yaml:${jacksonVersion}"),
+            dependencies.create("com.fasterxml.jackson.core:jackson-annotations:${annotationsVersion}"))
+    def rest = configurations.detachedConfiguration(
+            dependencies.create('com.networknt:json-schema-validator:3.0.8'),
+            dependencies.create("io.modelcontextprotocol.sdk:mcp-core:${libs.versions.mcpSdk.get()}"),
+            dependencies.create("io.modelcontextprotocol.sdk:mcp-json-jackson3:${libs.versions.mcpSdk.get()}"),
+            dependencies.create('org.slf4j:slf4j-api:2.0.17'),
+            dependencies.create('io.projectreactor:reactor-core:3.9.0'),
+            dependencies.create('org.reactivestreams:reactive-streams:1.0.4'),
+            dependencies.create('com.ethlo.time:itu:1.14.0'),
+            dependencies.create('org.jspecify:jspecify:1.0.1'))
+    rest.exclude group: 'tools.jackson.core'
+    rest.exclude group: 'tools.jackson.dataformat'
+    rest.exclude group: 'tools.jackson'
+    rest.exclude group: 'com.fasterxml.jackson.core', module: 'jackson-annotations'
+    files(jackson, rest)
+}
+
+def registerJacksonCompatibility = { String taskName, String jacksonVersion, String annotationsVersion ->
+    def probeClasspath = jacksonCompatibilityClasspath(jacksonVersion, annotationsVersion)
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        description = "Runs json-schema-validator and the MCP Jackson mapper on Jackson ${jacksonVersion}."
+        dependsOn tasks.named('testClasses')
+        classpath = files(sourceSets.test.output, sourceSets.main.output, probeClasspath)
+        mainClass = 'online.digitilius.loom.mcp.JacksonSchemaCompatibilityMain'
+        args jacksonVersion
+        systemProperty 'loom.mcp.expectedJackson', jacksonVersion
+    }
+}
+
+registerJacksonCompatibility('jackson319SchemaCompatibility', '3.1.9', '2.21')
+registerJacksonCompatibility('jackson323SchemaCompatibility', '3.2.3', '2.22')
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+    dependsOn tasks.named('printMcpResolvedVersions')
+    dependsOn tasks.named('checkNoSpringAiOnRuntimeClasspath')
+    dependsOn tasks.named('jackson319SchemaCompatibility')
+    dependsOn tasks.named('jackson323SchemaCompatibility')
+    // The published POM is the default graph. The Jackson 3.2.3 job adds temporary
+    // constraints that must not be treated as the release POM.
+    if (!toolsJacksonOverride.isPresent()) {
+        dependsOn tasks.named('checkMcpPom')
+    }
+}
+
+jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                counter = 'INSTRUCTION'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+            limit {
+                counter = 'BRANCH'
+                value = 'COVEREDRATIO'
+                minimum = 0.70
+            }
+        }
+    }
+}

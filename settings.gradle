@@ -25,6 +25,7 @@ include 'scenario-engine-starter'
 include 'scenario-engine-max-starter'
 include 'scenario-engine-max'
 include 'scenario-engine-validate'
+include 'scenario-engine-mcp'
 
 rootProject.children.each { p1 ->
     p1.buildFileName = "${p1.name}.gradle"
