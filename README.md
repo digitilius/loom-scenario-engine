@@ -28,6 +28,7 @@ Source: <https://github.com/digitilius/loom-scenario-engine>.
 | `online.digitilius.loom:scenario-engine-starter` | Spring Boot auto-configuration |
 | `online.digitilius.loom:scenario-engine-max` | Max messenger adapter library (experimental, pre-1.0) |
 | `online.digitilius.loom:scenario-engine-max-starter` | Max messenger Spring Boot auto-configuration (experimental, pre-1.0) |
+| `scenario-engine-validate` (in tree) | `loom-validate` CLI for DSL 2.2 YAML (experimental; not in Maven Central 0.2.0) |
 
 Java packages live under `online.digitilius.loom`. Release versions are immutable and match Git tags without the `v` prefix.
 
@@ -116,6 +117,18 @@ Release tags must match `vX.Y.Z`. The GitHub Actions release workflow derives th
 
 See [RELEASE.md](RELEASE.md) for the release checklist.
 
+## Validate scenario YAML
+
+`loom-validate` checks DSL 2.2 documents (L0–L2) without starting Spring.
+Build the launcher with `./gradlew :scenario-engine-validate:installDist`,
+then run
+`scenario-engine-validate/build/install/loom-validate/bin/loom-validate`.
+JSON output matches `ValidationReport.toJson()`. Binding checks
+(`--bindings`) and dry-run (`--dry-run`) are coming soon.
+
+See [Validate scenario YAML](docs/validate.md) and the
+[agent skill](docs/spec/agent-skill/SKILL.md).
+
 ## GitHub Packages (optional)
 
 Private Maven repo: `https://maven.pkg.github.com/digitilius/loom-scenario-engine`.
@@ -151,6 +164,8 @@ Token needs `read:packages`. Publish explicitly:
 - [Configuration](docs/configuration.md)
 - [Feedback](docs/feedback.md)
 - [Architecture](docs/architecture.md)
+- [Validate scenario YAML](docs/validate.md)
+- [Agent skill (DSL 2.2)](docs/spec/agent-skill/SKILL.md)
 - [API stability](docs/api-stability.md)
 - [Agents design](docs/design/agents.md)
 - [Runnable Spring Boot CLI quickstart](examples/quickstart/README.md)
@@ -163,7 +178,7 @@ Token needs `read:packages`. Publish explicitly:
 ./gradlew test
 ```
 
-[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every pull request and on every push to `main`: `build`, `javadoc`, `jacocoTestReport`, `jacocoTestCoverageVerification` (instruction and branch floors on `:scenario-engine` and `:scenario-engine-max`), and `spotbugsMain` for all four modules, then a build of the quickstart and cafe examples. Test, coverage, and SpotBugs reports are uploaded as artifacts.
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every pull request and on every push to `main`: documentation link check, `build`, `javadoc`, `jacocoTestReport`, `jacocoTestCoverageVerification` (instruction and branch floors on `:scenario-engine`, `:scenario-engine-max`, and `:scenario-engine-validate`), and `spotbugsMain` for the in-tree modules, then a build of the quickstart and cafe examples. Test, coverage, and SpotBugs reports are uploaded as artifacts.
 
 ## License
 

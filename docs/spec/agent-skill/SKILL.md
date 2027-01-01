@@ -1,11 +1,23 @@
 ---
 name: loom-scenario-dsl
-description: Use when writing or editing Loom Scenario Engine YAML descriptors (scenarios/*.yaml, fragments/*.yaml) or Java @ScenarioController / @ScenarioLoad / @ChoiceSource classes under DSL 2.1. Covers the YAML/Java boundary, key cheat-sheet, canonical patterns, and schema validation.
+description: Use when writing or editing Loom Scenario Engine YAML descriptors (scenarios/*.yaml, fragments/*.yaml) or Java @ScenarioController / @ScenarioLoad / @ChoiceSource classes under DSL 2.2. Covers the YAML/Java boundary, key cheat-sheet, canonical patterns, and loom-validate verification.
 ---
 
-# Loom Scenario DSL 2.1
+# Loom Scenario DSL 2.2
 
-Details live in `docs/spec/`: `scenario-dsl-2.2.md` (the DSL 2.2 draft, cited as §N), `scenario-dsl-2.2.schema.json` (the schema), and `controller-api-2.1.md` (the Java API: annotations, handler signatures, results, loaders, commit handlers, errors). Public English guides: `docs/scenario-dsl.md`, `docs/controllers.md`.
+The accepted contract is **DSL 2.2**. Details live in `docs/spec/`:
+[scenario-dsl-2.2.md](../scenario-dsl-2.2.md) (cited as §N),
+[scenario-dsl-2.2.schema.json](../scenario-dsl-2.2.schema.json) (reference
+schema), and [controller-api-2.1.md](../controller-api-2.1.md) (Java API:
+annotations, handler signatures, results, loaders, commit handlers, errors).
+The controller-api filename still says 2.1; the Java API on `main` is
+2.2-compatible. Public English guides:
+[scenario-dsl.md](../../scenario-dsl.md),
+[controllers.md](../../controllers.md),
+[validate.md](../../validate.md).
+
+JSON Schema is a reference. The authority for whether YAML is accepted is
+`ScenarioDocuments` and `loom-validate`.
 
 ## Hard rules (the boundary, §1)
 
@@ -17,6 +29,24 @@ Details live in `docs/spec/`: `scenario-dsl-2.2.md` (the DSL 2.2 draft, cited as
 6. **Every mapping is closed.** Unknown keys are load errors. Do not invent keys; check the spec or the schema.
 7. **Quote identifiers YAML would retype** (`"yes"`, `"no"`, `"on"`, numbers, `"2026-01-01"`, §2.6), and any `{…}` value inside a flow mapping (`textKeyPattern: "x.{lower}"`). Bare `yes:`/`no:` keys are allowed only under `field.boolean` (§2.6.1).
 8. **Context keys are flat strings.** `a.b` is one key, not a path.
+
+## Rejected constructs (§17)
+
+DSL 2.2 rejects these forms. Use the replacement.
+
+| Construct | Replacement |
+|-----------|-------------|
+| step `nextBy` | `input.commit` handler returning `gotoStep` |
+| action `type: set` | `type: invoke`, handler returning `stay()` with a patch |
+| step `clear` | `@OnStepEnter` returning `stay()` with a patch |
+| `visibleWhen` `eq` / `neq` / `isTrue` / `isFalse` | `__ui.visible.<id>` via `VisibilityPatch`, or a presence key |
+| `visibleWhen.key` | `{ filled: <key> }` / `{ empty: <key> }` |
+| `visible` together with `visibleWhen` | keep one of them |
+| `text` item in an action row | put text in the body |
+| `count` on an action | `load` overlay + button `textKey` + `args` |
+| `details.globalTarget` | `details.as` |
+| `load` mapping | `load: <name>` |
+| `button.command` | `button.action` |
 
 ## Cheat-sheet
 
@@ -45,11 +75,16 @@ pagination:       {page*, pageSizeKey, first*, prev*, next*, last*, inactiveLabe
 validation:       text{minLength,maxLength} number{min,max} date{minDate,maxDate: "today"|"+7d"}
 ```
 
-Checked by the engine at bootstrap, not by the schema: `start`/`next`/`goto` targets exist; fragment `arguments` = `params`; row ids are unique per step; at most one poll/quiz per step and one toast slot per frame; `load`/`commit`/`invoke`/`source` resolve to Java.
+`loom-validate` (L0–L2) checks YAML syntax, closed keys, `start` / `next` /
+`goto`, fragment `arguments` = `params`, unique row ids, poll/quiz/toast
+limits, and, in set mode, `call` / `scenario` / `details` targets.
+Bootstrap still resolves `load` / `commit` / `invoke` / `source` to Java.
 
 ## Java API
 
-Distilled from `docs/spec/controller-api-2.1.md` (cited as API §N); open it only for exact error texts and edge cases. [CURRENT] = in the engine today; [TARGET] = 2.1, not yet implemented.
+Distilled from [controller-api-2.1.md](../controller-api-2.1.md) (cited as
+API §N). Open it only for exact error texts and edge cases. The engine on
+`main` implements the DSL 2.2 Java surface described here.
 
 ```java
 @ScenarioController(id = "edit-task")                       // == YAML root id; is a Spring @Component
@@ -63,21 +98,21 @@ public class EditTaskController {
 
 ### Annotations
 
-| Annotation | Where | Allowed signature / rule | Status |
-|------------|-------|--------------------------|--------|
-| `@ScenarioController(id = "…")` | Controller class | `id` equals YAML `id`; needs `@ScenarioDescriptor` | [CURRENT] |
-| `@ScenarioController(generic = true)` | Controller class | At most one; no descriptor; fallback handlers for every scenario | [CURRENT] |
-| `@ScenarioDescriptor("classpath:…")` | Non-generic controller | `value` or `path` | [CURRENT] |
-| `@OnStepEnter("step")`, `@OnStepExit("step")` | Controller method | Params from the binding table except `ActionInvocation`; returns `ControllerResult`, `CallBuilder`, or `void` | [CURRENT] |
-| `@Action("name")` | Controller method | Params from the binding table; returns `ControllerResult`, `CallBuilder`, or `void` | [CURRENT] |
-| `@OnReturn(step = "…", from = "child")` | Controller method | `ReturnContext`: `from()`, `outcome()` COMPLETED/EXITED, `data()`; same reads and factories as `ControllerContext`. Empty `step` or `from` matches anything | [CURRENT] |
-| `@Action("name")` as commit handler | Controller method | As above, plus exactly one value parameter (commit table) | [CURRENT] |
-| `@ScenarioLoad("name")` | Method declared on any bean class | `Map<String, Object> m(LoaderContext ctx)`: exactly one parameter; render-time overlay, memoized per dispatch | [CURRENT] |
-| `@ChoiceSource("id")` | Bean class implementing `ChoiceProvider` | `List<ChoiceOption> getOptions(ChoiceProviderContext)`; optional `long count(ChoiceProviderContext)` | [CURRENT] |
+| Annotation | Where | Allowed signature / rule |
+|------------|-------|--------------------------|
+| `@ScenarioController(id = "…")` | Controller class | `id` equals YAML `id`; needs `@ScenarioDescriptor` |
+| `@ScenarioController(generic = true)` | Controller class | At most one; no descriptor; fallback handlers for every scenario |
+| `@ScenarioDescriptor("classpath:…")` | Non-generic controller | `value` or `path` |
+| `@OnStepEnter("step")`, `@OnStepExit("step")` | Controller method | Params from the binding table except `ActionInvocation`; returns `ControllerResult`, `CallBuilder`, or `void`. Step id must exist in the scenario YAML |
+| `@Action("name")` | Controller method | Params from the binding table; returns `ControllerResult`, `CallBuilder`, or `void`. Action id is not checked against YAML |
+| `@OnReturn(step = "…", from = "child")` | Controller method | `ReturnContext`: `from()`, `outcome()` COMPLETED/EXITED, `data()`; same reads and factories as `ControllerContext`. Empty `step` or `from` matches anything |
+| `@Action("name")` as commit handler | Controller method | As above, plus exactly one value parameter (commit table) |
+| `@ScenarioLoad("name")` | Method declared on any bean class | `Map<String, Object> m(LoaderContext ctx)`: exactly one parameter; render-time overlay, memoized per dispatch |
+| `@ChoiceSource("id")` | Bean class implementing `ChoiceProvider` | `List<ChoiceOption> getOptions(ChoiceProviderContext)`; optional `long count(ChoiceProviderContext)` |
 
-Duplicate keys fail bootstrap: the same step or action twice in one controller, a `load` name, or a `source` id. Step and action ids in annotations are NOT checked against YAML, so a typo means the handler never runs. Handlers are found on superclasses and interface `default` methods; loaders are not.
+Duplicate keys fail bootstrap: the same step or action twice in one controller, a `load` name, or a `source` id. A typo in `@Action` means the handler never runs. Handlers are found on superclasses and interface `default` methods; loaders are not.
 
-### Handler parameters [CURRENT]
+### Handler parameters
 
 Any subset, any order, each type at most once. Any other type fails bootstrap. A `void` or `null` return means `stay()`.
 
@@ -96,37 +131,38 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 | `gotoStep(id)`, `call(id)`, `complete()` / `complete(map)`, `exit()` | Applied before render | **Ignored**: never navigate here | Applied | Applied; `next` not followed |
 | `fail(msg)` | Child frame returns to caller; root stays | Vetoes the leave (also `cancel`) | User stays | User stays |
 
-- [CURRENT] `set`, `setStep`, `setScenario`, `setSession`, `unset`, `withToast`, `withSticker` return a new result and are no-ops on `FAIL` (a failure shows exactly one toast). `withLocal`/`withGlobal` [REMOVED], no aliases (`setScenario` / `setSession` replace them).
-- [CURRENT] `ctx.call(id)` returns `CallBuilder`, not `ControllerResult`. `with(k, v)` / `with(map)` seed the child's `scenario` scope; `toResult()` builds the result. A method declared `ControllerResult` must call `toResult()`. The dispatcher does that when the method is declared `CallBuilder`.
-- [CURRENT] `step`/`scenario` writes on `complete`/`exit` throw `ScenarioRuntimeException`; return data only via `complete(map)`.
-- Feedback is emitted only after a successful `invoke`. A result toast overrides the YAML `toast`. [CURRENT]
-- `fail(msg, cause)` exists only as `ControllerResult.fail`. [CURRENT]
+- `set`, `setStep`, `setScenario`, `setSession`, `unset`, `withToast`, `withSticker` return a new result and are no-ops on `FAIL` (a failure shows exactly one toast). `withLocal` / `withGlobal` are removed; use `setScenario` / `setSession`.
+- `ctx.call(id)` returns `CallBuilder`, not `ControllerResult`. `with(k, v)` / `with(map)` seed the child's `scenario` scope; `toResult()` builds the result. A method declared `ControllerResult` must call `toResult()`. The dispatcher does that when the method is declared `CallBuilder`.
+- `step` / `scenario` writes on `complete` / `exit` throw `ScenarioRuntimeException`; return data only via `complete(map)`.
+- Feedback is emitted only after a successful `invoke`. A result toast overrides the YAML `toast`.
+- `fail(msg, cause)` exists only as `ControllerResult.fail`.
 
-### ControllerContext [CURRENT]
+### ControllerContext
 
 `scenarioId()`, `stepId()`, `action()` (`null` in enter/exit hooks), `actionArgument()`, `get(key)`, `getString(key)`, `get(ContextKey)`, `isFilled(key)`, `scenarioContext()`, `step()` / `scenario()` / `session()`, `adapterContext()`, and the factories `stay()`, `gotoStep(id)`, `complete()`, `complete(map)`, `exit()`, `fail(msg)`. `call(id)` returns `CallBuilder` (see above). Reads go `step → scenario → session`; a blank or present `null` in a nearer scope hides a farther value. Contexts are immutable: change state only through results.
 
 ### Context scopes
 
-[CURRENT] The engine stores `step`, `scenario`, and `session`. `ContextKey.step` / `scenario` / `session` declare a name, type, and scope. Use `setSession` / `setScenario` / `setStep` for writes. YAML `details.globalTarget` is rejected at load; use `details.as`. `@ScenarioController(returns = {...})` is enforced on `complete(data)` (empty `{}` or `generic = true` keeps an open contract).
+The engine stores `step`, `scenario`, and `session`. `ContextKey.step` / `scenario` / `session` declare a name, type, and scope. Use `setSession` / `setScenario` / `setStep` for writes. YAML `details.globalTarget` is rejected at load; use `details.as`. `@ScenarioController(returns = {...})` is enforced on `complete(data)` (empty `{}` or `generic = true` keeps an open contract).
 
-[CURRENT] Model of spec §14 (see spec §14 and `docs/scenario-dsl.md`).
+Model of spec §14 (see spec §14 and [scenario-dsl.md](../../scenario-dsl.md)):
+
 - **`step`**: the current screen. From entering the step until leaving it; survives a call and the return. Tab, filter, page key, `__ui.visible.*`.
-- **`scenario`**: the frame (one pass). Input values, drafts, the current object received via `in`/`as`. Default for `set` on a new key.
-- **`session`**: user, role, family, settings. NEVER the current object (`task.id`) or drafts.
-- **overlay**: `load` output and `<page>.current`/`.total`; render only, never persisted.
+- **`scenario`**: the frame (one pass). Input values, drafts, the current object received via `in` / `as`. Default for `set` on a new key.
+- **`session`**: user, role, family, settings. Never the current object (`task.id`) or drafts.
+- **overlay**: `load` output and `<page>.current` / `.total`; render only, never persisted.
 - **Reads:** render: overlay → step → scenario → session; handlers, loaders, mode, skip, prefill, `in`: step → scenario → session. One first-*contains* rule for values and "filled" checks; a blank nearer value hides a farther one (`unset` to expose it).
 - **Writes:** `set` updates where the key exists, else the declared scope, else `scenario`. `gotoStep(x).setStep(..)` lands in step `x`. Declare shared keys as `static final ContextKey.step/scenario/session(name, Type.class)` fields in any class under the app's scan packages (found by scanning, no annotation; a name with conflicting scope/type fails startup; optional now, mandatory by 1.0); values are typed and must be simple (String, numbers, Boolean, java.time, enum, List/Map).
-- **Into a child (call activity):** the child starts empty and does NOT see the caller's step/scenario. Pass data with YAML `in: [keys]` (call, `scenario` action, `details`), `details.as: <key>` for the selected value, or `ctx.call(id).with(k, v)`. `header.inherit` copies nothing; header rows read the ancestor frame.
-- **Back:** only `complete(map)`; `exit()` returns nothing; optional `@ScenarioController(returns = {...})`. The calling step RESUMES: no `@OnStepEnter`, no re-call, step scope intact; a call fires no `@OnStepExit`. `@OnReturn` decides; otherwise: pure call step (empty body) + `next` → data `set`, follow `next`; pure without `next` → parent completes with the data; `EXITED` from a pure call step → parent exits too; any other step → data `set`, re-render.
+- **Into a child (call activity):** the child starts empty and does not see the caller's step/scenario. Pass data with YAML `in: [keys]` (call, `scenario` action, `details`), `details.as: <key>` for the selected value, or `ctx.call(id).with(k, v)`. `header.inherit` copies nothing; header rows read the ancestor frame.
+- **Back:** only `complete(map)`; `exit()` returns nothing; optional `@ScenarioController(returns = {...})`. The calling step resumes: no `@OnStepEnter`, no re-call, step scope intact; a call fires no `@OnStepExit`. `@OnReturn` decides; otherwise: pure call step (empty body) + `next` → data `set`, follow `next`; pure without `next` → parent completes with the data; `EXITED` from a pure call step → parent exits too; any other step → data `set`, re-render.
 - **Persistence:** typed `ContextCodec`; `step` and `scenario` per frame plus `session`, saved after every event.
 
 ### Loaders
 
-- [CURRENT] `LoaderContext(scenarioId, stepId, context, adapter)` where `context` is read-only `step → scenario → session`. Return a `Map`; `null` means empty. The loader runs on each render (memoized per dispatch); the result is a non-persisted overlay invisible to handlers. Keys equal to `input.target`, `<target>.entities`, or starting with `__ui.` are dropped. Loader failure shows the generic error toast. Inherited header rows read their ancestor's overlay; the ancestor's loader may run again while a child renders.
-- Write loaders that are correct under both: pure and idempotent, returning display keys only. Handlers must never depend on loader keys. Keep view parameters (tab, filter, page) in context keys written by handlers.
+- `LoaderContext(scenarioId, stepId, context, adapter)` where `context` is read-only `step → scenario → session`. Return a `Map`; `null` means empty. The loader runs on each render (memoized per dispatch); the result is a non-persisted overlay invisible to handlers. Keys equal to `input.target`, `<target>.entities`, or starting with `__ui.` are dropped. Loader failure shows the generic error toast. Inherited header rows read their ancestor's overlay; the ancestor's loader may run again while a child renders.
+- Write loaders that are pure and idempotent, returning display keys only. Handlers must never depend on loader keys. Keep view parameters (tab, filter, page) in context keys written by handlers.
 
-### Commit value parameter [CURRENT]
+### Commit value parameter
 
 | `input.type` | Parameter | `input.type` | Parameter |
 |--------------|-----------|--------------|-----------|
@@ -137,7 +173,7 @@ Any subset, any order, each type at most once. Any other type fails bootstrap. A
 
 - Exactly one value parameter, plus any binding-table types. Bootstrap and hot deploy reject a missing, extra or mistyped value parameter, and a value-parameter action used by `invoke`. The engine does not write `target`. The handler gets only the value, never text entities.
 
-### Errors [CURRENT]
+### Errors
 
 | Source | Effect |
 |--------|--------|
@@ -150,11 +186,11 @@ Use `fail(msg)` with a user-safe message for expected business errors. Throw onl
 
 ### Gotchas (current engine)
 
-- **Session initializer SPI** (`SessionInitializer` in API §7.5) is [TARGET]: not on the engine yet; seed `session` in `@OnStepEnter` or the host store for now.
+- **Session initializer SPI** (`SessionInitializer` in API §7.5) is not on the engine yet; seed `session` in `@OnStepEnter` or the host store.
 - **Loaders on superclasses or interfaces are not found**, which gives `Load not found`. Annotate the concrete class.
 - Commit-result toast/sticker is applied as for `invoke`. Enter-hook feedback is still dropped; confirm via the next step's text instead.
 - **A `ChoiceProvider` behind a Spring proxy** (`@Transactional`, AOP) may break bootstrap with an NPE, because `@ChoiceSource` is not `@Inherited`. Keep providers unproxied and delegate to a transactional service.
-- Hot deploy runs the same checks as startup, including `load`/`commit` names and commit handler signatures.
+- Hot deploy runs the same checks as startup, including `load` / `commit` names and commit handler signatures.
 - **Navigation from `@OnStepExit` is ignored.**
 - **Legacy `name: op:arg` resolves `@Action("op")`.** Always use `name` + `argument`.
 - **`count: true` and `Countable` are removed in DSL 2.2** (`<path> has unknown field: count`). Use the counter pattern below.
@@ -179,9 +215,7 @@ steps:
           - button: { textKey: nav.back, action: { type: exit } }
 ```
 
-### Input with buffered commit and a typed parameter [CURRENT]
-
-On the current engine, drop `String value` and read `ctx.getString("task.title")` (see Commit value parameter).
+### Input with buffered commit and a typed parameter
 
 ```yaml
 id: edit-task
@@ -213,7 +247,7 @@ ControllerResult applyTitle(ControllerContext ctx, String value) {  // text/choi
 
 Rules: the engine does not write `target`, so patch the value yourself if anything reads it later. `target` is required. No `commit` with `details` or `type: none`. Never reference a value-parameter action from `invoke`.
 
-### Branch by value [TARGET]
+### Branch by value
 
 ```yaml
 id: create-recurring
@@ -238,7 +272,7 @@ ControllerResult applyPreset(ControllerContext ctx, String value) {
 }
 ```
 
-### Load provider, tabs, counters, and paging [TARGET semantics]
+### Load provider, tabs, counters, and paging
 
 ```yaml
 id: wishes
@@ -306,9 +340,9 @@ ControllerResult onView(ControllerContext ctx) {
 }
 ```
 
-Precedence: `__ui.visible.<id>` > `visibleWhen` > `visible`. [CURRENT] Declaring both `visible` and `visibleWhen` on one element is a load error (Q6); the parser rejects it.
+Precedence: `__ui.visible.<id>` > `visibleWhen` > `visible`. Declaring both `visible` and `visibleWhen` on one element is a load error; the parser rejects it.
 
-### Toasts and errors [CURRENT]
+### Toasts and errors
 
 ```yaml
 id: save-demo
@@ -338,29 +372,68 @@ fragments:
     actions: [ { row: [ { button: { textKey: nav.confirm, action: { type: invoke, name: "${confirmName}" } } } ] } ]
 ```
 
-Fragment files live in `fragments/*.yaml` and do not nest. Use it as `- fragment: { name: ui.nav.confirm_cancel, arguments: { confirmName: archive-confirm } }` in `actions`.
+Fragment files live in `fragments/*.yaml` and do not nest. Use a fragment as `- fragment: { name: ui.nav.confirm_cancel, arguments: { confirmName: archive-confirm } }` in `actions`. Pass that directory to `loom-validate` with `--fragments`. The CLI does not discover a neighbouring `fragments/` folder on its own.
 
 ## Verify before finishing
 
-1. Validate every touched YAML against the schema. YAML 1.1 is used, as in the engine, and bare `yes`/`no` keys of `field.boolean` are normalised:
+Authoring loop:
 
-```bash
-python3 -m venv /tmp/loomv && /tmp/loomv/bin/pip -q install jsonschema pyyaml
-/tmp/loomv/bin/python - path/to/changed.yaml <<'PY'
-import sys, json, yaml, jsonschema
-def norm(n, parent=None):
-    if isinstance(n, dict):
-        return {({True: "yes", False: "no"}.get(k, k) if parent == "boolean" else k): norm(v, k) for k, v in n.items()}
-    return [norm(x) for x in n] if isinstance(n, list) else n
-schema = json.load(open("docs/spec/scenario-dsl-2.2.schema.json"))
-bad = 0
-for f in sys.argv[1:]:
-    for e in jsonschema.Draft202012Validator(schema).iter_errors(norm(yaml.safe_load(open(f)))):
-        bad += 1; print(f, "/".join(map(str, e.absolute_path)), e.message[:200])
-sys.exit(1 if bad else 0)
-PY
+```text
+write or edit YAML
+  → loom-validate (or later MCP validate_files / validate_yaml)
+  → read issues
+  → fix by code, pointer, and hint
+  → repeat until ok is true
+  → match invoke / commit / load / source names to the controller
+  → when a binding catalog exists: --bindings (coming soon)
+  → tests and application startup
 ```
 
-2. Check by hand what the schema cannot: step references, fragment `params`/`arguments`, unique row ids, a Java method for every `invoke`/`commit`/`load`/`source`, and a commit parameter type that matches the input type.
-3. Run the project's tests or app startup. Bootstrap fails fast on binding errors.
-4. Report every [TARGET] feature you used, so the user knows what needs engine support.
+1. Run L0–L2 on the **set**, including fragments:
+
+```bash
+./gradlew :scenario-engine-validate:installDist
+scenario-engine-validate/build/install/loom-validate/bin/loom-validate \
+  --scenarios path/to/scenarios \
+  --fragments path/to/fragments \
+  --level set \
+  --format json
+```
+
+Omit `--fragments` when the project has no fragment files. One scenario
+file in document mode does **not** report `REF_SCENARIO` for a `call` /
+`scenario` / `details` id that lives in another file. Validate the
+directory, or pass every file, with `--level set`.
+
+2. Read the exit code and JSON `ok`. Exit `0` and `"ok": true` means no
+   `error`. Exit `1` means at least one `error`. Exit `2` is a usage or
+   startup failure: fix the command, then run again.
+
+3. Fix every issue with severity `error` using `code`, `pointer`, and
+   `hint`. `pointer` is an RFC 6901 path into the document named by
+   `source`.
+
+4. Repeat from step 1 until `ok` is `true`.
+
+5. Match every YAML `invoke` / `commit` / `load` / `source` name to a Java
+   handler, loader, or choice provider, and match each commit parameter
+   type to the input type. `--bindings` (L3) is coming soon; until then
+   this check is manual. `--dry-run` (L4) is also coming soon.
+
+6. Run the project's tests or application startup. Bootstrap remains the
+   final L3 check on live classes.
+
+When authoring MCP tools are available, use the same loop with
+`validate_files` or `validate_yaml` and skip the shell. Those tools are
+not available yet; use `loom-validate`.
+
+JSON Schema in `docs/spec/scenario-dsl-2.2.schema.json` is a reference for
+editors. It is not the acceptance check.
+
+## If the agent runs a dialog
+
+This section is only for an agent that **drives** a running scenario.
+Authoring YAML uses `loom-validate` above. Runtime MCP tools (`loom_*`)
+are a separate later surface: list scenarios, start a session, read
+`screen`, and submit only an `actionId` from the current screen. Do not
+call those tools to validate YAML.
