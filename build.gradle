@@ -43,7 +43,18 @@ def artifactMetadata = [
         'scenario-engine-max-starter': [
                 name       : 'Loom Scenario Engine Max Spring Boot Starter',
                 description: 'Spring Boot auto-configuration for the Max messenger adapter.'
+        ],
+        'scenario-engine-validate'   : [
+                name       : 'Loom Scenario Engine Validate',
+                description: 'loom-validate CLI for scenario YAML (experimental, pre-1.0; not in Maven Central 0.2.0).'
         ]
+]
+
+// Experimental modules build and publish to GitHub Packages / Maven Local but stay out of the
+// Maven Central aggregation until an explicit release after 0.2.0 (see RELEASE.md).
+def mavenCentralAggregationExcluded = [
+        'scenario-engine-validate',
+        'scenario-engine-mcp',
 ]
 
 subprojects {
@@ -210,5 +221,25 @@ subprojects {
     // Test code is not published and follows different conventions; analysing it only adds noise.
     tasks.named('spotbugsTest', SpotBugsTask) {
         enabled = false
+    }
+}
+
+plugins.withId('com.gradleup.nmcp.aggregation') {
+    afterEvaluate {
+        def aggregation = configurations.findByName('nmcpAggregation')
+        if (aggregation != null) {
+            aggregation.dependencies.removeIf { dependency ->
+                dependency instanceof ProjectDependency
+                        && dependency.path.substring(1) in mavenCentralAggregationExcluded
+            }
+        }
+    }
+}
+
+configure(subprojects.findAll { it.name in mavenCentralAggregationExcluded }) {
+    pluginManager.withPlugin('com.gradleup.nmcp') {
+        configurations.named('nmcpProducer') {
+            canBeConsumed = false
+        }
     }
 }
