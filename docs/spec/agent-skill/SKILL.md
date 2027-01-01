@@ -14,7 +14,8 @@ The controller-api filename still says 2.1; the Java API on `main` is
 2.2-compatible. Public English guides:
 [scenario-dsl.md](../../scenario-dsl.md),
 [controllers.md](../../controllers.md),
-[validate.md](../../validate.md).
+[validate.md](../../validate.md),
+[mcp.md](../../mcp.md).
 
 JSON Schema is a reference. The authority for whether YAML is accepted is
 `ScenarioDocuments`, `loom-validate`, and the authoring MCP tools
@@ -375,6 +376,22 @@ fragments:
 
 Fragment files live in `fragments/*.yaml` and do not nest. Use a fragment as `- fragment: { name: ui.nav.confirm_cancel, arguments: { confirmName: archive-confirm } }` in `actions`. Pass that directory to `loom-validate` with `--fragments`. The CLI does not discover a neighbouring `fragments/` folder on its own.
 
+## When to use CLI vs MCP
+
+Use the same validation semantics either way; pick the transport that fits the
+environment.
+
+| Situation | Use |
+|-----------|-----|
+| CI, pre-commit, scripts, no MCP configured | `loom-validate` ([validate.md](../../validate.md)) |
+| Cursor or another IDE with `loom-mcp-authoring` in `mcp.json` | `validate_files` / `validate_yaml` ([mcp.md](../../mcp.md)) |
+| Paste a single document without paths | `validate_yaml` or `loom-validate --stdin` |
+| Read DSL spec, schema, or code catalog without opening the repo | MCP resources `loom://dsl/2.2/*` and `list_diagnostic_codes` |
+| Drive a **live** scenario dialog | Runtime `loom_*` tools in a host process — **not** for YAML validation |
+
+Authoring MCP and runtime MCP are different servers. Never call `loom_submit`
+to check YAML.
+
 ## Verify before finishing
 
 Authoring loop:
@@ -426,18 +443,33 @@ directory, or pass every file, with `--level set`.
 6. Run the project's tests or application startup. Bootstrap remains the
    final L3 check on live classes.
 
-When authoring MCP is registered, use the same loop with `validate_files`
-or `validate_yaml` and skip the shell. Read `structuredContent.issues`.
-`get_dsl_spec`, `get_dsl_schema`, and `list_diagnostic_codes` are
-available on the same server.
+When authoring MCP is registered (`loom-mcp-authoring`), use the same loop
+with `validate_files` or `validate_yaml` and skip the shell. Read
+`structuredContent.issues`. Document errors keep `isError: false` with
+`ok: false`. Path escapes and size limits use `isError: true` (for example
+`PATH_DENIED`). `get_dsl_spec`, `get_dsl_schema`, and
+`list_diagnostic_codes` are on the same server. Full tool list:
+[mcp.md](../../mcp.md#authoring-server-loom-mcp-authoring).
 
 JSON Schema in `docs/spec/scenario-dsl-2.2.schema.json` is a reference for
 editors. It is not the acceptance check.
 
 ## If the agent runs a dialog
 
-This section is only for an agent that **drives** a running scenario.
-Authoring YAML uses `loom-validate` above. Runtime MCP tools (`loom_*`)
-are a separate later surface: list scenarios, start a session, read
-`screen`, and submit only an `actionId` from the current screen. Do not
-call those tools to validate YAML.
+This section is only for an agent that **drives** a running scenario in a
+host that embeds runtime MCP (`LoomMcpServer.start`). Authoring YAML uses
+`loom-validate` or authoring MCP above — not `loom_*`.
+
+1. `loom_list_scenarios` or `loom://runtime/scenarios` — pick a scenario id.
+2. `loom_start_session` — keep `sessionId`; read `screen`.
+3. Loop: `loom_get_state` if needed, then `loom_submit` with **exactly one**
+   of:
+   - `actionId` from `screen.actions[].id`
+   - `choice.value` from the current choice list when `screen.input` is choice
+   - `text` only when `screen.mode` is `INPUT`
+   - `page` (`first` \| `prev` \| `next` \| `last`) when pagination is shown
+4. Stop when the tool returns `done: true`, or call `loom_end_session`.
+
+Do not invent action ids, step ids, or raw scenario actions. Wrong ids yield
+`ACTION_NOT_ALLOWED`; unknown `sessionId` yields `SESSION_NOT_FOUND`. See
+[mcp.md](../../mcp.md#runtime-server-loom-mcp) and prompt `continue_dialog`.

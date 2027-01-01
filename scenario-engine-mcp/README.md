@@ -124,5 +124,5 @@ context are not published. Prompt: `continue_dialog`.
 }
 ```
 
-See [docs/validate.md](../docs/validate.md) and the
-[agent skill](../docs/spec/agent-skill/SKILL.md).
+See [docs/mcp.md](../docs/mcp.md), [docs/validate.md](../docs/validate.md),
+and the [agent skill](../docs/spec/agent-skill/SKILL.md).

@@ -32,6 +32,7 @@ Authoring agents should treat this CLI as the verification contract. See
 
 The same checks are available as MCP tools on `loom-mcp-authoring`:
 `validate_yaml`, `validate_files`, and `dry_run`. See
+[MCP stdio servers](mcp.md) and
 [scenario-engine-mcp/README.md](../scenario-engine-mcp/README.md).
 
 ## What each level checks

@@ -180,8 +180,9 @@ observable.
 
 ## Experimental validate module
 
-`scenario-engine-validate` is **experimental** and pre-1.0. It is not in
-the Maven Central 0.2.0 aggregation. L4 dry-run constructs a
+`scenario-engine-validate` is **experimental** and pre-1.0. It is **not**
+published in the Maven Central 0.2.0 aggregation. CLI flags and JSON envelopes
+may change in minor versions. L4 dry-run constructs a
 `ScenarioEngine` without Spring and registers stubs through types marked
 `@InternalApi`: mutating methods of `parse.ScenarioRegistry`
 (`register`, `setRootScenarioId`), `registry.ScenarioHandlerRegistry`,
@@ -194,13 +195,16 @@ experimental L3/L4 entry points used by `loom-validate` and authoring MCP.
 
 ## Experimental MCP module
 
-`scenario-engine-mcp` is **experimental** and pre-1.0. It is not in the
-Maven Central 0.2.0 aggregation. `loom-mcp-authoring` is a stdio MCP
-server over the official SDK 2.2 legacy handshake. It depends on
-`scenario-engine` and `scenario-engine-validate`. Runtime embedding uses
-`LoomMcpRuntime`, `LoomMcpEngineFactory`, `LoomMcpLimits`, and
-`LoomMcpServer.start`. The host supplies the registry, store, engine
-factory, and controllers.
+`scenario-engine-mcp` is **experimental** and pre-1.0. It is **not**
+published in the Maven Central 0.2.0 aggregation. Tool names, resource URIs,
+runtime error codes, and embedding APIs may change in minor versions without
+the core deprecation cycle. `loom-mcp-authoring` is a stdio MCP server over
+the official SDK 2.2 legacy handshake. It depends on `scenario-engine` and
+`scenario-engine-validate`. Runtime embedding uses `LoomMcpRuntime`,
+`LoomMcpEngineFactory`, `LoomMcpLimits`, and `LoomMcpServer.start`. The host
+supplies the registry, store, engine factory, and controllers. There is no
+HTTP servlet transport in this module on `main`. Operational detail:
+[MCP stdio servers](mcp.md).
 
 ## Experimental Max modules
 
@@ -307,3 +311,5 @@ indexed by its user class.
 - [Controllers](controllers.md)
 - [Configuration](configuration.md)
 - [Architecture](architecture.md)
+- [Validate scenario YAML](validate.md)
+- [MCP stdio servers](mcp.md)
