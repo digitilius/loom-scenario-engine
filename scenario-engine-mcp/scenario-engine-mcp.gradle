@@ -27,13 +27,17 @@ application {
     applicationName = 'loom-mcp'
 }
 
+def authoringMainClass = 'online.digitilius.loom.mcp.authoring.LoomMcpAuthoringServer'
+
 def toolsJacksonOverride = providers.gradleProperty('toolsJacksonVersion')
 
 dependencies {
     implementation project(':scenario-engine')
+    implementation project(':scenario-engine-validate')
     implementation libs.mcp.core
     implementation libs.mcp.json.jackson3
     implementation libs.slf4j.api
+    runtimeOnly libs.slf4j.simple
 
     // Compatibility job only: prefer Jackson 3.2.3 on this invocation. Constraints are not
     // resolutionStrategy.force and stay out of the default graph and the published POM.
@@ -52,8 +56,62 @@ dependencies {
     testRuntimeOnly libs.junit.platform.launcher
 }
 
+processResources {
+    from("$rootDir/docs/spec/scenario-dsl-2.2.md") {
+        into 'online/digitilius/loom/mcp/authoring'
+    }
+    from("$rootDir/docs/spec/scenario-dsl-2.2.schema.json") {
+        into 'online/digitilius/loom/mcp/authoring'
+    }
+    from("$rootDir/docs/spec/agent-skill/SKILL.md") {
+        into 'online/digitilius/loom/mcp/authoring'
+        rename { 'scenario-dsl-2.2.skill.md' }
+    }
+}
+
+tasks.register('authoringStartScripts', CreateStartScripts) {
+    dependsOn tasks.named('jar')
+    mainClass = authoringMainClass
+    applicationName = 'loom-mcp-authoring'
+    outputDir = layout.buildDirectory.dir('authoring-scripts').get().asFile
+    classpath = files(tasks.named('jar'), configurations.runtimeClasspath)
+}
+
+tasks.register('installAuthoringDist', Sync) {
+    group = 'distribution'
+    description = 'Installs the loom-mcp-authoring stdio launcher and libraries.'
+    dependsOn tasks.named('authoringStartScripts'), tasks.named('jar')
+    into layout.buildDirectory.dir('install/loom-mcp-authoring')
+    from(tasks.named('authoringStartScripts')) {
+        into 'bin'
+    }
+    from(tasks.named('jar')) {
+        into 'lib'
+    }
+    from(configurations.runtimeClasspath) {
+        into 'lib'
+    }
+    doLast {
+        def bin = layout.buildDirectory.dir('install/loom-mcp-authoring/bin').get().asFile
+        bin.listFiles()?.each { file ->
+            if (file.name == 'loom-mcp-authoring' || file.name == 'loom-mcp-authoring.bat') {
+                file.setExecutable(true, false)
+            }
+        }
+    }
+}
+
+tasks.named('installDist') {
+    dependsOn tasks.named('installAuthoringDist')
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('installAuthoringDist')
+}
+
 test {
     useJUnitPlatform()
+    dependsOn tasks.named('installAuthoringDist')
 }
 
 def resolvedRuntimeComponent = { String group, String name ->

@@ -28,7 +28,7 @@ import java.util.Map;
  * JSON envelope for L3 and L4 CLI output. L0–L2 without {@code --bindings} or {@code --dry-run}
  * still prints {@link ValidationReport#toJson()} unchanged.
  */
-final class ValidationJsonFormat {
+public final class ValidationJsonFormat {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
@@ -37,17 +37,52 @@ final class ValidationJsonFormat {
     private ValidationJsonFormat() {
     }
 
-    static String envelope(ValidationReport report, String level, String bindings) {
+    /**
+     * Encodes the L3/L4 envelope with {@code dryRun} left {@code null}.
+     *
+     * @param report collect-all validation report
+     * @param level {@code document}, {@code set}, or {@code bindings}
+     * @param bindings {@code checked} or {@code skipped}
+     * @return compact JSON envelope
+     */
+    public static String envelope(ValidationReport report, String level, String bindings) {
         return envelope(report, level, bindings, null);
     }
 
-    static String envelope(ValidationReport report, String level, String bindings, DryRunReport dryRun) {
-        Map<String, Object> parsed;
+    /**
+     * Encodes the L3/L4 envelope used by {@code loom-validate} and authoring MCP tools.
+     *
+     * @param report collect-all validation report
+     * @param level {@code document}, {@code set}, or {@code bindings}
+     * @param bindings {@code checked} or {@code skipped}
+     * @param dryRun L4 result, or {@code null} when dry-run did not run
+     * @return compact JSON envelope
+     */
+    public static String envelope(ValidationReport report, String level, String bindings, DryRunReport dryRun) {
         try {
-            parsed = JSON.readValue(report.toJson(), MAP);
+            return JSON.writeValueAsString(envelopeMap(report, level, bindings, dryRun));
         } catch (JacksonException ex) {
-            throw new IllegalStateException("Failed to encode validation report", ex);
+            throw new IllegalStateException("Failed to encode validation envelope", ex);
         }
+    }
+
+    /**
+     * Envelope object with the same fields as {@link #envelope(ValidationReport, String, String, DryRunReport)}.
+     *
+     * @param report collect-all validation report
+     * @param level {@code document}, {@code set}, or {@code bindings}
+     * @param bindings {@code checked} or {@code skipped}
+     * @param dryRun L4 result, or {@code null} when dry-run did not run
+     * @return ordered map {@code ok}, {@code dsl}, {@code level}, {@code bindings}, {@code issues},
+     *         {@code dryRun}
+     */
+    public static Map<String, Object> envelopeMap(
+            ValidationReport report,
+            String level,
+            String bindings,
+            DryRunReport dryRun
+    ) {
+        Map<String, Object> parsed = parseReport(report);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("ok", report.ok());
         body.put("dsl", report.dsl());
@@ -55,10 +90,25 @@ final class ValidationJsonFormat {
         body.put("bindings", bindings);
         body.put("issues", parsed.get("issues"));
         body.put("dryRun", dryRun == null ? null : dryRun.toJsonMap());
+        return body;
+    }
+
+    /**
+     * Parses {@link ValidationReport#toJson()} into a map so MCP {@code structuredContent} matches
+     * the facade JSON object.
+     *
+     * @param report collect-all validation report
+     * @return map with {@code ok}, {@code dsl}, and {@code issues}
+     */
+    public static Map<String, Object> reportMap(ValidationReport report) {
+        return parseReport(report);
+    }
+
+    private static Map<String, Object> parseReport(ValidationReport report) {
         try {
-            return JSON.writeValueAsString(body);
+            return JSON.readValue(report.toJson(), MAP);
         } catch (JacksonException ex) {
-            throw new IllegalStateException("Failed to encode validation envelope", ex);
+            throw new IllegalStateException("Failed to encode validation report", ex);
         }
     }
 }

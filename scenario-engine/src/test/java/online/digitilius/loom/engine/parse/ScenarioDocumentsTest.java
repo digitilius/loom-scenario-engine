@@ -292,6 +292,31 @@ class ScenarioDocumentsTest {
     }
 
     @Test
+    void loadFragmentsYamlRegistersNamesWithoutReadingDisk() {
+        FragmentLoadResult result = ScenarioDocuments.loadFragmentsYaml("inline.fragment.yaml", """
+                fragments:
+                  nav.cancel:
+                    actions:
+                      - row:
+                          - button:
+                              textKey: nav.cancel
+                              action:
+                                type: cancel
+                """);
+
+        assertTrue(result.report().ok(), result.report().issues().toString());
+        assertTrue(result.registry().find("nav.cancel").isPresent());
+    }
+
+    @Test
+    void loadFragmentsYamlReportsParseFailures() {
+        FragmentLoadResult result = ScenarioDocuments.loadFragmentsYaml("broken.fragment.yaml", "fragments: []");
+
+        assertFalse(result.report().ok());
+        assertEquals("broken.fragment.yaml", result.report().issues().get(0).source());
+    }
+
+    @Test
     void loadFragmentsFromDirectoryLoadsEveryYamlFile(@TempDir Path dir) throws IOException {
         Files.createDirectories(dir);
         Files.writeString(dir.resolve("a.yaml"), """

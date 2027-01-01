@@ -89,7 +89,7 @@ public final class ValidateCli {
                 err.print(USAGE_TEXT);
             }
             return USAGE_EXIT;
-        } catch (BindingCatalogException ex) {
+        } catch (BindingCatalogException | DryRunException ex) {
             err.println(ex.getMessage());
             return USAGE_EXIT;
         } catch (IOException ex) {

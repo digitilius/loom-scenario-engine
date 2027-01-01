@@ -244,7 +244,7 @@ class DryRunTest {
                 """);
 
         assertThatThrownBy(() -> DryRun.run(List.of(load(file)), "missing", DryRun.DEFAULT_DEPTH))
-                .isInstanceOf(ValidateCli.UsageException.class)
+                .isInstanceOf(DryRunException.class)
                 .hasMessageContaining("Unknown --dry-run-from step");
     }
 
@@ -272,7 +272,7 @@ class DryRunTest {
         assertThat(fromSlash.reachable()).containsExactly("other.main");
 
         assertThatThrownBy(() -> DryRun.run(definitions, "main", DryRun.DEFAULT_DEPTH))
-                .isInstanceOf(ValidateCli.UsageException.class)
+                .isInstanceOf(DryRunException.class)
                 .hasMessageContaining("Ambiguous --dry-run-from step");
     }
 
@@ -307,7 +307,7 @@ class DryRunTest {
     @Test
     void negativeDepthRejected() {
         assertThatThrownBy(() -> DryRun.run(List.of(), null, -1))
-                .isInstanceOf(ValidateCli.UsageException.class)
+                .isInstanceOf(DryRunException.class)
                 .hasMessageContaining("--dry-run-depth must be >= 0");
     }
 

@@ -1,6 +1,6 @@
 ---
 name: loom-scenario-dsl
-description: Use when writing or editing Loom Scenario Engine YAML descriptors (scenarios/*.yaml, fragments/*.yaml) or Java @ScenarioController / @ScenarioLoad / @ChoiceSource classes under DSL 2.2. Covers the YAML/Java boundary, key cheat-sheet, canonical patterns, and loom-validate verification.
+description: Use when writing or editing Loom Scenario Engine YAML descriptors (scenarios/*.yaml, fragments/*.yaml) or Java @ScenarioController / @ScenarioLoad / @ChoiceSource classes under DSL 2.2. Covers the YAML/Java boundary, key cheat-sheet, canonical patterns, and loom-validate or authoring MCP verification.
 ---
 
 # Loom Scenario DSL 2.2
@@ -17,7 +17,8 @@ The controller-api filename still says 2.1; the Java API on `main` is
 [validate.md](../../validate.md).
 
 JSON Schema is a reference. The authority for whether YAML is accepted is
-`ScenarioDocuments` and `loom-validate`.
+`ScenarioDocuments`, `loom-validate`, and the authoring MCP tools
+`validate_yaml` / `validate_files`.
 
 ## Hard rules (the boundary, §1)
 
@@ -380,12 +381,13 @@ Authoring loop:
 
 ```text
 write or edit YAML
-  → loom-validate (or later MCP validate_files / validate_yaml)
+  → loom-validate or MCP validate_files / validate_yaml
   → read issues
   → fix by code, pointer, and hint
   → repeat until ok is true
   → match invoke / commit / load / source names to the controller
-  → when a binding catalog exists: --bindings (coming soon)
+  → when a binding catalog exists: --bindings or validate_files.bindings
+  → optional dry_run / loom-validate --dry-run
   → tests and application startup
 ```
 
@@ -417,15 +419,17 @@ directory, or pass every file, with `--level set`.
 
 5. Match every YAML `invoke` / `commit` / `load` / `source` name to a Java
    handler, loader, or choice provider, and match each commit parameter
-   type to the input type. `--bindings` (L3) is coming soon; until then
-   this check is manual. `--dry-run` (L4) is also coming soon.
+   type to the input type. When a BindingCatalog exists, pass
+   `--bindings` or `validate_files` with `bindings`. `--dry-run` or MCP
+   `dry_run` reports unreachable steps.
 
 6. Run the project's tests or application startup. Bootstrap remains the
    final L3 check on live classes.
 
-When authoring MCP tools are available, use the same loop with
-`validate_files` or `validate_yaml` and skip the shell. Those tools are
-not available yet; use `loom-validate`.
+When authoring MCP is registered, use the same loop with `validate_files`
+or `validate_yaml` and skip the shell. Read `structuredContent.issues`.
+`get_dsl_spec`, `get_dsl_schema`, and `list_diagnostic_codes` are
+available on the same server.
 
 JSON Schema in `docs/spec/scenario-dsl-2.2.schema.json` is a reference for
 editors. It is not the acceptance check.

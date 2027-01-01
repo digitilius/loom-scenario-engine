@@ -30,6 +30,10 @@ Authoring agents should treat this CLI as the verification contract. See
 [Scenario DSL reference](scenario-dsl.md) and
 [spec/scenario-dsl-2.2.md](spec/scenario-dsl-2.2.md).
 
+The same checks are available as MCP tools on `loom-mcp-authoring`:
+`validate_yaml`, `validate_files`, and `dry_run`. See
+[scenario-engine-mcp/README.md](../scenario-engine-mcp/README.md).
+
 ## What each level checks
 
 | Level | Who runs it | CLI today |
@@ -460,6 +464,29 @@ can run the same `installDist` task from a composite build.
 
 JSON is the format for agents and scripts. Text is convenient in a
 terminal or a pre-commit log.
+
+## Authoring MCP tools
+
+`loom-mcp-authoring` is the stdio MCP entrypoint in `scenario-engine-mcp`.
+It is experimental, uses the legacy SDK 2.2 handshake, and does not open
+an HTTP port. Build it with `./gradlew :scenario-engine-mcp:installDist`.
+
+| Tool | Same checks as |
+|------|----------------|
+| `validate_yaml` | `ScenarioDocuments.validateYaml` / `loom-validate --stdin` |
+| `validate_files` | `loom-validate --scenarios`; optional `bindings` is L3 |
+| `dry_run` | `loom-validate --dry-run` |
+| `list_diagnostic_codes` | `DiagnosticCode` catalog |
+| `get_dsl_spec` / `get_dsl_schema` | packaged `docs/spec` files |
+
+`validate_yaml` and `validate_files` without `bindings` put the facade
+report in `structuredContent` (`ok`, `dsl`, `issues`). With `bindings`,
+or from `dry_run`, `structuredContent` is the CLI envelope (`level`,
+`bindings`, `issues`, `dryRun`). A document error keeps `isError: false`.
+
+Pass `--root DIR` so the server reads files only under that directory.
+Cursor registration is in the
+[module README](../scenario-engine-mcp/README.md).
 
 ## Related guides
 
