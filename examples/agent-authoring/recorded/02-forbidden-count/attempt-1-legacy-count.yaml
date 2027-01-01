@@ -1,0 +1,15 @@
+id: home
+start: hello
+steps:
+  hello:
+    body:
+      - row:
+          - text: Hello
+    actions:
+      - row:
+          - button:
+              text: Start again
+              action:
+                type: invoke
+                name: restart
+                count: true

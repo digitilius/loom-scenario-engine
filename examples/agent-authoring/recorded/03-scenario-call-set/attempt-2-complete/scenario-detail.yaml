@@ -1,0 +1,7 @@
+id: detail
+start: show
+steps:
+  show:
+    body:
+      - row:
+          - text: Details

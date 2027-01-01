@@ -1,0 +1,7 @@
+id: survey
+start: intro
+steps:
+  welcome:
+    body:
+      - row:
+          - text: Thanks for joining

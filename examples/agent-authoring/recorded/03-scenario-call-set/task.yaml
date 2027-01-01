@@ -1,0 +1,10 @@
+level: set
+attempts:
+  - id: attempt-1-missing-child
+    scenariosDir: attempt-1-missing-child
+    expectOk: false
+    codes: [REF_SCENARIO]
+  - id: attempt-2-complete
+    scenariosDir: attempt-2-complete
+    expectOk: true
+    codes: []

@@ -1,0 +1,10 @@
+level: document
+attempts:
+  - id: attempt-1-wrong-start
+    scenario: attempt-1-wrong-start.yaml
+    expectOk: false
+    codes: [REF_START]
+  - id: attempt-2-fixed
+    scenario: attempt-2-fixed.yaml
+    expectOk: true
+    codes: []

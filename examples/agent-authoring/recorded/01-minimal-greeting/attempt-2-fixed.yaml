@@ -1,0 +1,7 @@
+id: greeting
+start: hello
+steps:
+  hello:
+    body:
+      - row:
+          - text: Welcome

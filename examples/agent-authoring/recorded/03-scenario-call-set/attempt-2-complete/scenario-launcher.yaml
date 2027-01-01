@@ -1,0 +1,14 @@
+id: launcher
+start: menu
+steps:
+  menu:
+    body:
+      - row:
+          - text: Pick an item
+    actions:
+      - row:
+          - button:
+              text: Details
+              action:
+                type: scenario
+                id: detail
