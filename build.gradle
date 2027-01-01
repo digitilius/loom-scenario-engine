@@ -61,6 +61,10 @@ def mavenCentralAggregationExcluded = [
         'scenario-engine-mcp',
 ]
 
+repositories {
+    mavenCentral()
+}
+
 subprojects {
     apply plugin: 'java-library'
     apply plugin: 'maven-publish'
