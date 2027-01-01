@@ -1,0 +1,10 @@
+id: editor
+start: main
+steps:
+  main:
+    body:
+      - row:
+          - text: Edit item
+    actions:
+      - fragment:
+          name: nav.cancel

@@ -1,0 +1,11 @@
+level: document
+attempts:
+  - id: attempt-1-without-fragments
+    scenario: attempt-scenario.yaml
+    expectOk: false
+    codes: [REF_FRAGMENT]
+  - id: attempt-2-with-fragments
+    scenario: attempt-scenario.yaml
+    fragments: fragments.yaml
+    expectOk: true
+    codes: []

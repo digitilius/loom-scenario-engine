@@ -1,0 +1,10 @@
+level: document
+attempts:
+  - id: attempt-1-typo
+    scenario: attempt-1-typo.yaml
+    expectOk: false
+    codes: [YAML_UNKNOWN_FIELD]
+  - id: attempt-2-fixed
+    scenario: attempt-2-fixed.yaml
+    expectOk: true
+    codes: []
