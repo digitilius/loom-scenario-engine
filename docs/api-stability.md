@@ -117,7 +117,8 @@ exposes `getCode()`, `getSource()`, `getPointer()`, `getHint()`, and
 `ScenarioDocuments.validate` / `validateYaml`, which return `ValidationReport`
 with ordered `ValidationIssue` rows. Load fragment files or directories with
 `ScenarioDocuments.loadFragments` (returns `FragmentLoadResult` with a
-`FragmentRegistry` and report) or `validateFragments` (report only), then pass
+`FragmentRegistry` and report), `loadFragmentsYaml` (same result from a
+string), or `validateFragments` (report only), then pass
 the registry into `validateYaml` / `validate` when scenarios reference
 fragments. `ScenarioDocuments` does not start Spring and does not invoke
 controllers; bootstrap checks that need Java beans remain fail-fast on
@@ -187,7 +188,17 @@ the Maven Central 0.2.0 aggregation. L4 dry-run constructs a
 `registry.ScenarioHandlerMethod`, and
 `engine.ScenarioTransitionAlgorithmFactory.forTesting`. Those calls stay
 inside the validate module. Hosts should keep using `ScenarioDocuments`
-and `ScenarioYamlLoader` for L0–L2.
+and `ScenarioYamlLoader` for L0–L2. `BindingCatalog.check`, `DryRun`,
+`DryRunReport`, `DryRunException`, and `ValidationJsonFormat` are the
+experimental L3/L4 entry points used by `loom-validate` and authoring MCP.
+
+## Experimental MCP module
+
+`scenario-engine-mcp` is **experimental** and pre-1.0. It is not in the
+Maven Central 0.2.0 aggregation. `loom-mcp-authoring` is a stdio MCP
+server over the official SDK 2.2 legacy handshake. It depends on
+`scenario-engine` and `scenario-engine-validate`. Runtime tools
+(`loom_*`) are a later entrypoint of the same module.
 
 ## Experimental Max modules
 

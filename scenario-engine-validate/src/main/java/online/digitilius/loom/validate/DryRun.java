@@ -46,7 +46,7 @@ public final class DryRun {
      */
     public static DryRunReport run(List<ScenarioDefinition> definitions, String fromStep, int depth) {
         if (depth < 0) {
-            throw new ValidateCli.UsageException("--dry-run-depth must be >= 0", true);
+            throw new DryRunException("--dry-run-depth must be >= 0");
         }
         List<ScenarioDefinition> loaded = definitions == null ? List.of() : List.copyOf(definitions);
         ScenarioTransitionGraph graph = ScenarioTransitionGraph.build(loaded);

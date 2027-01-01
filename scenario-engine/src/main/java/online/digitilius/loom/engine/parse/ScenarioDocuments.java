@@ -18,8 +18,10 @@ package online.digitilius.loom.engine.parse;
 
 import online.digitilius.loom.engine.fragment.FragmentRegistry;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -46,8 +48,9 @@ import java.util.stream.Stream;
  *
  * <p>The facade does not start Spring and does not invoke controllers. Each call creates its own
  * {@link ScenarioYamlLoader}; concurrent calls are safe. {@code fragments == null} means no
- * fragments. {@link #loadFragments(Path)} is the supported way to build a {@link FragmentRegistry}
- * from disk for {@link #validateYaml(String, String, FragmentRegistry)} or {@link #validate}.
+ * fragments. {@link #loadFragments(Path)} and {@link #loadFragmentsYaml(String, String)} are the
+ * supported ways to build a {@link FragmentRegistry} for
+ * {@link #validateYaml(String, String, FragmentRegistry)} or {@link #validate}.
  * {@link ScenarioYamlLoader#load} remains the fail-fast way to obtain a
  * {@link online.digitilius.loom.engine.model.ScenarioDefinition}.
  */
@@ -175,6 +178,29 @@ public final class ScenarioDocuments {
      */
     public static ValidationReport validateFragments(Path fragments) {
         return loadFragments(fragments).report();
+    }
+
+    /**
+     * Loads one fragment YAML document from a string. Does not read the filesystem.
+     *
+     * @param source document label written into every issue; blank uses {@code <fragments>}
+     * @param yaml fragment YAML text
+     * @return loaded registry and collect-all report for that fragment source
+     */
+    public static FragmentLoadResult loadFragmentsYaml(String source, String yaml) {
+        String label = source == null || source.isBlank() ? "<fragments>" : source;
+        FragmentRegistry registry = new FragmentRegistry();
+        List<ValidationIssue> issues = new ArrayList<>();
+        String content = yaml == null ? "" : yaml;
+        try {
+            new FragmentYamlLoader().loadInto(
+                    registry,
+                    new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)),
+                    label);
+        } catch (ScenarioParseException ex) {
+            addFailure(issues, label, ex);
+        }
+        return new FragmentLoadResult(registry, ValidationReport.of(issues));
     }
 
     private static ValidationReport validateDocuments(List<Path> scenarios, Path fragments, boolean set) {

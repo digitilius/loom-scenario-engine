@@ -16,10 +16,14 @@
 
 package online.digitilius.loom.validate;
 
+import online.digitilius.loom.engine.model.ScenarioDefinition;
+import online.digitilius.loom.engine.parse.ValidationIssue;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -69,5 +73,18 @@ public final class BindingCatalog {
      */
     public Map<String, ScenarioBindings> scenarios() {
         return scenarios;
+    }
+
+    /**
+     * L3 name checks for one loaded scenario. Does not load host classes.
+     *
+     * @param source document label written into every issue
+     * @param definition parsed scenario
+     * @return catalog issues for {@code definition}
+     */
+    public List<ValidationIssue> check(String source, ScenarioDefinition definition) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(definition, "definition");
+        return BindingChecker.check(source, definition, this);
     }
 }

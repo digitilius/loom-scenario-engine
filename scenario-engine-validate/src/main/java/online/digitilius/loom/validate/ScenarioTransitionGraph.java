@@ -134,8 +134,7 @@ final class ScenarioTransitionGraph {
             String stepId = trimmed.substring(split + 1);
             String node = nodeId(scenarioId, stepId);
             if (!hasStep(node)) {
-                throw new ValidateCli.UsageException(
-                        "Unknown --dry-run-from step: " + fromStep, true);
+                throw new DryRunException("Unknown --dry-run-from step: " + fromStep);
             }
             return node;
         }
@@ -149,10 +148,10 @@ final class ScenarioTransitionGraph {
             return matches.get(0);
         }
         if (matches.isEmpty()) {
-            throw new ValidateCli.UsageException("Unknown --dry-run-from step: " + fromStep, true);
+            throw new DryRunException("Unknown --dry-run-from step: " + fromStep);
         }
-        throw new ValidateCli.UsageException(
-                "Ambiguous --dry-run-from step: " + fromStep + " (use scenario.step)", true);
+        throw new DryRunException(
+                "Ambiguous --dry-run-from step: " + fromStep + " (use scenario.step)");
     }
 
     static String nodeId(String scenarioId, String stepId) {
