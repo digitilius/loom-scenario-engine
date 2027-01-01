@@ -50,7 +50,7 @@ a deprecation cycle, a `CHANGELOG.md` entry, and a migration note.
 | Blocking renderer | `render.ScenarioRenderer`, `render.ResumeDecision`, `render.ScriptExhaustedException` |
 | Input and validation | `input.InputParser`, `input.InputParserRegistry`, `input.ParseResult`, `validation.InputValidator`, `validation.InputValidatorRegistry`, `validation.InputValidationRules`, `validation.ValidationResult`, `validation.ValidationErrorKeys` |
 | Failures | `parse.ScenarioParseException`, `engine.ScenarioRuntimeException` |
-| Document diagnostics | `parse.ScenarioDocuments`, `parse.DiagnosticCode`, `parse.DiagnosticSeverity`, `parse.ValidationIssue`, `parse.ValidationReport` |
+| Document diagnostics | `parse.ScenarioDocuments`, `parse.FragmentLoadResult`, `parse.DiagnosticCode`, `parse.DiagnosticSeverity`, `parse.ValidationIssue`, `parse.ValidationReport` |
 
 `CallBuilder`, `ReturnContext`, `@OnReturn`, `ContextKey`, `ContextScope`,
 and `ScopeView` are public and used by controllers on this branch. They are
@@ -115,9 +115,13 @@ whose `getMessage()` is the historical phrase. The same exception also
 exposes `getCode()`, `getSource()`, `getPointer()`, `getHint()`, and
 `getIssue()`. `DiagnosticCode` names are the stable catalog. Collect-all reporting is
 `ScenarioDocuments.validate` / `validateYaml`, which return `ValidationReport`
-with ordered `ValidationIssue` rows. `ScenarioDocuments` does not start Spring
-and does not invoke controllers; bootstrap checks that need Java beans remain
-fail-fast on `ScenarioYamlLoader.load` / hot deploy.
+with ordered `ValidationIssue` rows. Load fragment files or directories with
+`ScenarioDocuments.loadFragments` (returns `FragmentLoadResult` with a
+`FragmentRegistry` and report) or `validateFragments` (report only), then pass
+the registry into `validateYaml` / `validate` when scenarios reference
+fragments. `ScenarioDocuments` does not start Spring and does not invoke
+controllers; bootstrap checks that need Java beans remain fail-fast on
+`ScenarioYamlLoader.load` / hot deploy.
 
 `parse.ScenarioRegistry` is a stable bean to *read* — `find`, `require`,
 `requireRoot`, `definitions`, `getRootScenarioId`. Its mutating methods are

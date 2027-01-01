@@ -257,17 +257,102 @@ class ScenarioDocumentsTest {
 
     @Test
     void validateYamlUsesThePassedFragmentRegistry() throws IOException {
-        FragmentRegistry registry = new FragmentRegistry();
         Path fragment = Path.of("src", "test", "resources", "dsl-corpus", "valid", "nav.fragment.yaml");
-        new FragmentYamlLoader().loadInto(registry, fragment);
+        FragmentLoadResult loaded = ScenarioDocuments.loadFragments(fragment);
+        assertTrue(loaded.report().ok(), loaded.report().issues().toString());
         String yaml = Files.readString(Path.of("src", "test", "resources", "dsl-corpus", "valid", "scenario-with-fragment.yaml"));
 
-        ValidationReport withFragments = ScenarioDocuments.validateYaml("nav.yaml", yaml, registry);
+        ValidationReport withFragments = ScenarioDocuments.validateYaml("nav.yaml", yaml, loaded.registry());
         assertTrue(withFragments.ok(), withFragments.issues().toString());
 
         ValidationReport without = ScenarioDocuments.validateYaml("nav.yaml", yaml, null);
         assertFalse(without.ok());
         assertEquals(DiagnosticCode.REF_FRAGMENT, without.issues().get(0).code());
+    }
+
+    @Test
+    void loadFragmentsFromFileRegistersNames(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("nav.fragment.yaml");
+        Files.writeString(file, """
+                fragments:
+                  nav.cancel:
+                    actions:
+                      - row:
+                          - button:
+                              textKey: nav.cancel
+                              action:
+                                type: cancel
+                """);
+
+        FragmentLoadResult result = ScenarioDocuments.loadFragments(file);
+
+        assertTrue(result.report().ok(), result.report().issues().toString());
+        assertTrue(result.registry().find("nav.cancel").isPresent());
+        assertEquals(result.report(), ScenarioDocuments.validateFragments(file));
+    }
+
+    @Test
+    void loadFragmentsFromDirectoryLoadsEveryYamlFile(@TempDir Path dir) throws IOException {
+        Files.createDirectories(dir);
+        Files.writeString(dir.resolve("a.yaml"), """
+                fragments:
+                  frag.a:
+                    body:
+                      - row:
+                          - text: A
+                """);
+        Files.writeString(dir.resolve("b.yml"), """
+                fragments:
+                  frag.b:
+                    body:
+                      - row:
+                          - text: B
+                """);
+        Files.writeString(dir.resolve("notes.txt"), "skip");
+
+        FragmentLoadResult result = ScenarioDocuments.loadFragments(dir);
+
+        assertTrue(result.report().ok(), result.report().issues().toString());
+        assertTrue(result.registry().find("frag.a").isPresent());
+        assertTrue(result.registry().find("frag.b").isPresent());
+    }
+
+    @Test
+    void loadFragmentsReportsBrokenFileAndSkipsRegistration(@TempDir Path dir) throws IOException {
+        Path broken = dir.resolve("broken.yaml");
+        Files.writeString(broken, "fragments: [");
+
+        FragmentLoadResult result = ScenarioDocuments.loadFragments(broken);
+
+        assertFalse(result.report().ok());
+        assertEquals(DiagnosticCode.YAML_SYNTAX, result.report().issues().get(0).code());
+        assertEquals(broken.toString(), result.report().issues().get(0).source());
+        assertTrue(result.registry().isEmpty());
+    }
+
+    @Test
+    void loadFragmentsCollectsIssuesFromMultipleBrokenFiles(@TempDir Path dir) throws IOException {
+        Path first = dir.resolve("first.yaml");
+        Path second = dir.resolve("second.yaml");
+        Files.writeString(first, "fragments: [");
+        Files.writeString(second, "not: mapping");
+
+        FragmentLoadResult result = ScenarioDocuments.loadFragments(dir);
+
+        assertFalse(result.report().ok());
+        assertEquals(2, result.report().issues().size(), result.report().issues().toString());
+        assertEquals(List.of(first.toString(), second.toString()),
+                result.report().issues().stream().map(ValidationIssue::source).toList());
+    }
+
+    @Test
+    void loadFragmentsMissingPathIsReported(@TempDir Path dir) {
+        Path missing = dir.resolve("no-such-fragments");
+
+        FragmentLoadResult result = ScenarioDocuments.loadFragments(missing);
+
+        assertFalse(result.report().ok());
+        assertEquals(DiagnosticCode.REF_FRAGMENT, result.report().issues().get(0).code());
     }
 
     @Test
