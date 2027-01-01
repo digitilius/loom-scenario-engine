@@ -25,8 +25,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * JSON envelope for L3 (and later L4) CLI output. L0–L2 without {@code --bindings} still
- * prints {@link ValidationReport#toJson()} unchanged.
+ * JSON envelope for L3 and L4 CLI output. L0–L2 without {@code --bindings} or {@code --dry-run}
+ * still prints {@link ValidationReport#toJson()} unchanged.
  */
 final class ValidationJsonFormat {
 
@@ -38,6 +38,10 @@ final class ValidationJsonFormat {
     }
 
     static String envelope(ValidationReport report, String level, String bindings) {
+        return envelope(report, level, bindings, null);
+    }
+
+    static String envelope(ValidationReport report, String level, String bindings, DryRunReport dryRun) {
         Map<String, Object> parsed;
         try {
             parsed = JSON.readValue(report.toJson(), MAP);
@@ -50,7 +54,7 @@ final class ValidationJsonFormat {
         body.put("level", level);
         body.put("bindings", bindings);
         body.put("issues", parsed.get("issues"));
-        body.put("dryRun", null);
+        body.put("dryRun", dryRun == null ? null : dryRun.toJsonMap());
         try {
             return JSON.writeValueAsString(body);
         } catch (JacksonException ex) {

@@ -33,6 +33,16 @@ final class ValidationTextFormat {
     }
 
     static String format(ValidationReport report, int scenarioCount, String bindings) {
+        return format(report, scenarioCount, bindings, false, null);
+    }
+
+    static String format(
+            ValidationReport report,
+            int scenarioCount,
+            String bindings,
+            boolean dryRunRequested,
+            DryRunReport dryRun
+    ) {
         StringBuilder out = new StringBuilder();
         for (ValidationIssue issue : report.issues()) {
             appendIssue(out, issue);
@@ -40,6 +50,9 @@ final class ValidationTextFormat {
         out.append("scenarios: ").append(scenarioCount).append('\n');
         if (bindings != null) {
             out.append("bindings: ").append(bindings).append('\n');
+        }
+        if (dryRunRequested) {
+            appendDryRun(out, dryRun);
         }
         out.append("ok: ").append(report.ok()).append('\n');
         out.append("dsl: ").append(report.dsl()).append('\n');
@@ -60,6 +73,27 @@ final class ValidationTextFormat {
                 .append(warnings == 1 ? " warning" : " warnings")
                 .append('\n');
         return out.toString();
+    }
+
+    private static void appendDryRun(StringBuilder out, DryRunReport dryRun) {
+        if (dryRun == null) {
+            out.append("dry-run: skipped\n");
+            return;
+        }
+        out.append("dry-run: reachable ")
+                .append(dryRun.reachable().size())
+                .append(", unreachable ")
+                .append(dryRun.unreachable().size())
+                .append(", handler-edges ")
+                .append(dryRun.handlerEdges().size())
+                .append(", truncated ")
+                .append(dryRun.truncated())
+                .append('\n');
+        if (!dryRun.unreachable().isEmpty()) {
+            out.append("unreachable: ")
+                    .append(String.join(", ", dryRun.unreachable()))
+                    .append('\n');
+        }
     }
 
     private static void appendIssue(StringBuilder out, ValidationIssue issue) {
