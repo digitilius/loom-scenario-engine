@@ -18,16 +18,18 @@ package online.digitilius.loom.mcp;
 
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
 import io.modelcontextprotocol.spec.McpSchema;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Objects;
 
 /**
- * Experimental MCP stdio server wiring. This change constructs a zero-tool stdio
- * server specification and does not start the stdin read loop; tools arrive later.
+ * Runtime MCP stdio server. A host application embeds {@link LoomMcpRuntime}
+ * and starts this server; the process does not listen on a port.
  */
 public final class LoomMcpServer {
 
@@ -38,44 +40,51 @@ public final class LoomMcpServer {
     }
 
     /**
-     * Command-line entry. Constructs the stdio server object and exits without
-     * reading stdin so packaging can be smoke-tested.
+     * Command-line entry. Runtime stdio needs a host that supplies the registry,
+     * store, engine factory, and controllers. {@code examples/mcp-host} is the
+     * standalone host; this module exposes the embedding API.
      *
-     * @param args command-line arguments; a non-empty list is reported on stderr and ignored
+     * @param args unused
      */
     public static void main(String[] args) {
         System.exit(run(args, System.in, System.out));
     }
 
     static int run(String[] args, InputStream stdin, OutputStream stdout) {
-        if (args.length > 0) {
-            System.err.println("loom-mcp: this experimental slice ignores command-line arguments.");
-        }
-        createStdioServerSpec(stdin, stdout);
-        System.err.println("loom-mcp: constructed a stdio MCP server with zero tools.");
-        return 0;
+        System.err.println(
+                "loom-mcp: runtime stdio requires a host application. "
+                        + "Embed LoomMcpRuntime and call LoomMcpServer.start.");
+        return 2;
     }
 
     /**
-     * Builds a synchronous stdio server specification with no tools registered.
-     * Callers must not invoke {@code build()} unless they intend to start the
-     * transport read loop.
+     * Starts the runtime server on the given streams. Stdout must carry JSON-RPC only.
      *
-     * @param stdin  JSON-RPC input stream
-     * @param stdout JSON-RPC output stream
-     * @return a server specification that has not started reading {@code stdin}
+     * @param runtime host runtime
+     * @param stdin JSON-RPC input
+     * @param stdout JSON-RPC output
+     * @return the running synchronous server
      */
-    static McpServer.SingleSessionSyncSpecification createStdioServerSpec(
-            InputStream stdin,
-            OutputStream stdout) {
+    public static McpSyncServer start(LoomMcpRuntime runtime, InputStream stdin, OutputStream stdout) {
+        Objects.requireNonNull(runtime, "runtime");
+        Objects.requireNonNull(stdin, "stdin");
+        Objects.requireNonNull(stdout, "stdout");
+        LoomSessionRegistry sessions = new LoomSessionRegistry(runtime);
         JacksonMcpJsonMapper jsonMapper = new JacksonMcpJsonMapper(JsonMapper.builder().build());
         StdioServerTransportProvider transport = new StdioServerTransportProvider(jsonMapper, stdin, stdout);
-        McpServer.SingleSessionSyncSpecification spec = McpServer.sync(transport);
-        spec.serverInfo(SERVER_NAME, SERVER_VERSION)
+        return McpServer.sync(transport)
+                .serverInfo(SERVER_NAME, SERVER_VERSION)
                 .jsonMapper(jsonMapper)
+                .validateToolInputs(true)
+                .instructions("Runtime MCP for Loom. Read screen and call loom_submit with ids from that screen.")
                 .capabilities(McpSchema.ServerCapabilities.builder()
-                        .tools(false)
-                        .build());
-        return spec;
+                        .tools(true)
+                        .resources(false, false)
+                        .prompts(false)
+                        .build())
+                .tools(new LoomMcpTools(sessions).specifications())
+                .resources(RuntimeResources.specifications(runtime))
+                .prompts(RuntimePrompts.specifications())
+                .build();
     }
 }

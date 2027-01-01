@@ -18,11 +18,13 @@ limitations under the License.
 
 Experimental MCP stdio servers for Loom. This module is pre-1.0 and is not
 in the Maven Central 0.2.0 aggregation. There is no HTTP transport and no
-Spring AI.
+Spring AI. The process speaks the legacy SDK 2.2 `initialize` handshake.
 
-`loom-mcp-authoring` lets an agent validate DSL 2.2 YAML without starting
-an application. Runtime tools (`loom_*`) arrive in a later change of this
-module. The process speaks the legacy SDK 2.2 `initialize` handshake.
+Two entrypoints share the module:
+
+- `loom-mcp-authoring` validates DSL 2.2 YAML without starting an application.
+- `loom-mcp` is the runtime server. A host embeds the Java API; the
+  standalone example host is `examples/mcp-host` (later change).
 
 ## Build
 
@@ -35,7 +37,7 @@ From the repository root:
 Launchers:
 
 - `scenario-engine-mcp/build/install/loom-mcp-authoring/bin/loom-mcp-authoring`
-- `scenario-engine-mcp/build/install/loom-mcp/bin/loom-mcp` (runtime stub)
+- `scenario-engine-mcp/build/install/loom-mcp/bin/loom-mcp` (requires a host)
 
 ## Authoring server
 
@@ -67,6 +69,47 @@ Prompt: `author_scenario`.
 
 A document error is not a JSON-RPC error: `isError` is `false` and
 `structuredContent.ok` is `false`. Path and size refusals set `isError`.
+
+## Runtime server
+
+The host passes its scenario registry, session store, engine factory, and
+controllers. This module does not start Spring and does not create a store.
+
+```java
+LoomMcpRuntime runtime = LoomMcpRuntime.builder()
+        .registry(registry)
+        .store(store)
+        .engines(engineFactory)
+        .controllers(controllers)
+        .seedAllowlist(Set.of())
+        .build();
+McpSyncServer server = LoomMcpServer.start(runtime, System.in, System.out);
+```
+
+`sessionId` is `mcp:` plus a high-entropy handle and is the Loom
+`instanceId`. Unknown handles return `SESSION_NOT_FOUND`. Calls on one
+handle are serialized. `seed.session` accepts only the host allowlist
+(empty by default) and rejects `__ui.*` keys.
+
+| Tool | Input | Output |
+|------|--------|--------|
+| `loom_list_scenarios` | `{}` | `{ scenarios: [{ id, start }], root }` |
+| `loom_start_session` | `{ scenarioId?, locale?, seed?: { session?: {} } }` | `{ sessionId, screen }` |
+| `loom_get_state` | `{ sessionId }` | `{ screen }` |
+| `loom_submit` | `{ sessionId, actionId? \| choice?: { value } \| text? \| page? }` | `{ screen }` or `{ done: true }` |
+| `loom_get_history` | `{ sessionId, limit?: 20 }` | brief entries, no session context |
+| `loom_end_session` | `{ sessionId }` | `{ ended: true }` |
+
+`screen` follows the agent design: `mode`, `text`, `prompt`, `input`,
+`actions[{id,label,kind}]`, `notices`. Action ids are valid only for that
+screen of that session. `loom_submit` checks the current screen, then
+dispatches through `InputEvents`. Text when `mode` is not `INPUT` is
+`ACTION_NOT_ALLOWED` before dispatch.
+
+Runtime resource: `loom://runtime/scenarios` (ids only). YAML and session
+context are not published. Prompt: `continue_dialog`.
+
+`loom-mcp` without a host exits with code 2. Stdout is JSON-RPC only.
 
 ## Cursor `mcp.json`
 
