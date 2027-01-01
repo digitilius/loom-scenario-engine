@@ -46,7 +46,9 @@ import java.util.stream.Stream;
  *
  * <p>The facade does not start Spring and does not invoke controllers. Each call creates its own
  * {@link ScenarioYamlLoader}; concurrent calls are safe. {@code fragments == null} means no
- * fragments. {@link ScenarioYamlLoader#load} remains the fail-fast way to obtain a
+ * fragments. {@link #loadFragments(Path)} is the supported way to build a {@link FragmentRegistry}
+ * from disk for {@link #validateYaml(String, String, FragmentRegistry)} or {@link #validate}.
+ * {@link ScenarioYamlLoader#load} remains the fail-fast way to obtain a
  * {@link online.digitilius.loom.engine.model.ScenarioDefinition}.
  */
 public final class ScenarioDocuments {
@@ -145,6 +147,34 @@ public final class ScenarioDocuments {
         ScenarioYamlLoader loader = new ScenarioYamlLoader(registry);
         ScenarioYamlLoader.ParsedDocument parsed = loader.collectDocumentFromString(yaml, source);
         return parsed.report();
+    }
+
+    /**
+     * Loads fragment YAML from one file or every {@code *.yaml} / {@code *.yml} in a directory.
+     *
+     * <p>Uses the same parser as bootstrap and {@link #validate(Path, Path)}. Each fragment file
+     * is fail-fast on the first error inside that file; every file in a directory is still
+     * attempted. Path or listing failures appear in {@link FragmentLoadResult#report()}.
+     *
+     * @param fragments fragment YAML file or directory
+     * @return loaded registry and collect-all report for fragment sources
+     */
+    public static FragmentLoadResult loadFragments(Path fragments) {
+        Objects.requireNonNull(fragments, "fragments");
+        FragmentRegistry registry = new FragmentRegistry();
+        List<ValidationIssue> issues = new ArrayList<>();
+        loadFragments(registry, fragments, issues);
+        return new FragmentLoadResult(registry, ValidationReport.of(issues));
+    }
+
+    /**
+     * Validates fragment YAML at a path without returning the registry.
+     *
+     * @param fragments fragment YAML file or directory
+     * @return collect-all report for {@code fragments}
+     */
+    public static ValidationReport validateFragments(Path fragments) {
+        return loadFragments(fragments).report();
     }
 
     private static ValidationReport validateDocuments(List<Path> scenarios, Path fragments, boolean set) {
