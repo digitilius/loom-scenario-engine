@@ -272,11 +272,201 @@ class ValidateCliTest {
     }
 
     @Test
-    void dryRunFlagRejected() {
-        CliResult cli = runCli("--dry-run", "--scenarios", "x.yaml");
+    void cafeDryRunReportsHandlerOnlyCheckoutSteps() {
+        assumePathExists(CAFE_SCENARIOS);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                CAFE_SCENARIOS.toString(),
+                "--dry-run",
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stderr()).isEmpty();
+        assertThat(cli.stdout()).contains("\"bindings\":\"skipped\"");
+        assertThat(cli.stdout()).contains("\"truncated\":false");
+        assertThat(cli.stdout()).contains("home.welcome");
+        assertThat(cli.stdout()).contains("item.add");
+        assertThat(cli.stdout()).contains("checkout.done");
+        assertThat(cli.stdout()).contains("\"kind\":\"invoke\"");
+        assertThat(cli.stdout()).contains("\"name\":\"refresh\"");
+    }
+
+    @Test
+    void dryRunDetectsUnreachableStep(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("scenario-home.yaml");
+        Files.writeString(file, """
+                id: home
+                start: main
+                steps:
+                  main:
+                    body: []
+                  orphan:
+                    body: []
+                """);
+
+        CliResult cli = runCli("--scenarios", file.toString(), "--dry-run", "--format", "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).contains("\"ok\":true");
+        assertThat(cli.stdout()).contains("\"unreachable\":[\"home.orphan\"]");
+        assertThat(cli.stdout()).doesNotContain("BIND_");
+    }
+
+    @Test
+    void dryRunDepthTruncates(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("scenario-home.yaml");
+        Files.writeString(file, """
+                id: home
+                start: s0
+                steps:
+                  s0:
+                    body: []
+                    actions:
+                      - row:
+                          - button:
+                              text: Next
+                              action:
+                                type: goto
+                                step: s1
+                  s1:
+                    body: []
+                    actions:
+                      - row:
+                          - button:
+                              text: Next
+                              action:
+                                type: goto
+                                step: s2
+                  s2:
+                    body: []
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                file.toString(),
+                "--dry-run",
+                "--dry-run-depth",
+                "1",
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).contains("\"truncated\":true");
+        assertThat(cli.stdout()).contains("home.s0");
+        assertThat(cli.stdout()).contains("home.s1");
+        assertThat(cli.stdout()).contains("home.s2");
+    }
+
+    @Test
+    void dryRunFromStep(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("scenario-home.yaml");
+        Files.writeString(file, """
+                id: home
+                start: main
+                steps:
+                  main:
+                    body: []
+                    actions:
+                      - row:
+                          - button:
+                              text: Go
+                              action:
+                                type: goto
+                                step: live
+                  live:
+                    body: []
+                """);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                file.toString(),
+                "--dry-run",
+                "--dry-run-from",
+                "live",
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).contains("\"reachable\":[\"home.live\"]");
+        assertThat(cli.stdout()).contains("\"unreachable\":[\"home.main\"]");
+    }
+
+    @Test
+    void dryRunWithBindingsUsesEnvelope() {
+        assumePathExists(CAFE_SCENARIOS);
+        assumePathExists(CAFE_BINDINGS);
+
+        CliResult cli = runCli(
+                "--scenarios",
+                CAFE_SCENARIOS.toString(),
+                "--bindings",
+                CAFE_BINDINGS.toString(),
+                "--dry-run",
+                "--format",
+                "json");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).contains("\"bindings\":\"checked\"");
+        assertThat(cli.stdout()).contains("\"dryRun\":{");
+        assertThat(cli.stdout()).contains("\"reachable\":");
+        assertThat(cli.stdout()).doesNotContain("\"dryRun\":null");
+    }
+
+    @Test
+    void dryRunSkippedWhenDocumentHasErrors(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("scenario-bad.yaml");
+        Files.writeString(file, """
+                id: bad
+                start: missing
+                steps:
+                  main:
+                    body: []
+                """);
+
+        CliResult cli = runCli("--scenarios", file.toString(), "--dry-run", "--format", "json");
+
+        assertThat(cli.exitCode()).isEqualTo(1);
+        assertThat(cli.stdout()).contains("REF_START");
+        assertThat(cli.stdout()).contains("\"dryRun\":null");
+    }
+
+    @Test
+    void dryRunTextSummary(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("scenario-home.yaml");
+        Files.writeString(file, """
+                id: home
+                start: main
+                steps:
+                  main:
+                    body: []
+                  orphan:
+                    body: []
+                """);
+
+        CliResult cli = runCli("--scenarios", file.toString(), "--dry-run", "--format", "text");
+
+        assertThat(cli.exitCode()).isZero();
+        assertThat(cli.stdout()).contains("dry-run: reachable 1, unreachable 1, handler-edges 0, truncated false");
+        assertThat(cli.stdout()).contains("unreachable: home.orphan");
+    }
+
+    @Test
+    void dryRunFromWithoutDryRunIsUsageError() {
+        CliResult cli = runCli("--scenarios", "x.yaml", "--dry-run-from", "main");
 
         assertThat(cli.exitCode()).isEqualTo(2);
-        assertThat(cli.stderr()).contains("--dry-run is not available yet");
+        assertThat(cli.stdout()).isEmpty();
+        assertThat(cli.stderr()).contains("--dry-run-from and --dry-run-depth require --dry-run");
+    }
+
+    @Test
+    void invalidDryRunDepthIsUsageError() {
+        CliResult cli = runCli("--scenarios", "x.yaml", "--dry-run", "--dry-run-depth", "nope");
+
+        assertThat(cli.exitCode()).isEqualTo(2);
+        assertThat(cli.stderr()).contains("Invalid --dry-run-depth");
     }
 
     @Test

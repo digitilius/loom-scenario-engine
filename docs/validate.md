@@ -37,8 +37,8 @@ Authoring agents should treat this CLI as the verification contract. See
 | L0 YAML | core facade | always |
 | L1 document | core facade | `--level document` and above |
 | L2 set, fragments, `REF_SCENARIO` | core facade | `--level set` |
-| L3 bindings | validate module | coming soon (`--bindings`) |
-| L4 dry-run | validate module | coming soon (`--dry-run`) |
+| L3 bindings | validate module | `--bindings` |
+| L4 dry-run | validate module | `--dry-run` |
 
 L0–L2 need no Java application classes.
 
@@ -54,21 +54,23 @@ run here.
 and `call` / `scenario` / `details` targets outside that set become
 `REF_SCENARIO`. `start` / `next` / `goto` stay local (L1).
 
-`BIND_*` codes need Java controllers or a binding catalog. The facade and
-the current CLI do not invent them. Application bootstrap and hot deploy
-still check live controllers fail-fast with the same `DiagnosticCode`
-names.
+`BIND_*` codes need Java controllers or a binding catalog. The facade does
+not invent them. `--bindings` checks names against a catalog. Application
+bootstrap and hot deploy still check live controllers fail-fast with the
+same `DiagnosticCode` names.
 
-### Coming soon: L3 and L4
+**L3** reads a BindingCatalog YAML (`--bindings FILE`). Without a catalog,
+`BIND_*` codes are not emitted and the envelope reports `bindings: skipped`.
+`--level bindings` requires `--bindings`. The catalog checks names only: it
+does not load host classes or scan the classpath. Enum sources stay a
+bootstrap check.
 
-`--bindings` (L3) and `--dry-run` / `--dry-run-from` / `--dry-run-depth`
-(L4) are reserved for later pull requests of this module. `--level bindings`
-is reserved the same way. Until those land, passing any of those flags is a
-usage error (exit code 2). This page documents L0–L2 only.
-
-Until L3 exists, confirm `invoke` / `commit` / `load` / `source` names
-against the controller, then start the application. Bootstrap remains the
-final binding check on live classes.
+**L4** (`--dry-run`) builds a static transition graph of the loaded set and
+walks it with in-process stubs: empty loads, empty choice lists, and
+`invoke` / `commit` handlers that `stay()`. Host controllers and Spring are
+not started. Dry-run runs only after L0–L2 succeed. When the document report
+has an `error`, the CLI returns that validation report and leaves
+`dryRun` as `null`.
 
 ## Build and run
 
@@ -98,8 +100,12 @@ String json = report.toJson();
 ```text
 loom-validate --scenarios PATH [--scenarios PATH ...]
               [--fragments PATH]
-              [--level document|set]
+              [--bindings FILE]
+              [--level document|set|bindings]
               [--format json|text]
+              [--dry-run]
+              [--dry-run-from STEP]
+              [--dry-run-depth N]
               [--fail-on-warning]
               [--stdin]
               [--source LABEL]
@@ -109,8 +115,12 @@ loom-validate --scenarios PATH [--scenarios PATH ...]
 |--------|---------|
 | `--scenarios PATH` | Scenario file or directory. Repeat to pass several paths. Required unless `--stdin`. |
 | `--fragments PATH` | Fragment file, or a directory of `*.yaml` / `*.yml`. Optional. |
-| `--level document\|set` | Force document or set mode. See below. |
+| `--bindings FILE` | BindingCatalog YAML for L3 name checks. |
+| `--level document\|set\|bindings` | Force document, set, or bindings mode. See below. |
 | `--format json\|text` | Default `json`. |
+| `--dry-run` | Run L4 after L0–L2 succeed. |
+| `--dry-run-from STEP` | Start the walk at `step` or `scenario.step`. Requires `--dry-run`. |
+| `--dry-run-depth N` | Hop limit from the start. Default 64. Requires `--dry-run`. |
 | `--fail-on-warning` | Exit 1 when the report has a warning and no error. Default off. |
 | `--stdin` | Read one scenario document from standard input. Cannot combine with `--scenarios`. |
 | `--source LABEL` | Source label for `--stdin`. Default `<stdin>`. |
@@ -258,15 +268,38 @@ warnings-only report still exits 0.
 
 ## JSON and text output
 
-Default `--format json` writes compact JSON equal to
-`ValidationReport.toJson()`: fields `ok`, `dsl`, and `issues`. Each issue
-has `code`, `severity`, `source`, `pointer`, `message`, and `hint`.
-Issues sort by `source`, then `pointer`, then `code`. The CLI writes no
-trailing newline after JSON.
+Default `--format json` for L0–L2 without `--bindings` or `--dry-run`
+writes compact JSON equal to `ValidationReport.toJson()`: fields `ok`,
+`dsl`, and `issues`. Each issue has `code`, `severity`, `source`,
+`pointer`, `message`, and `hint`. Issues sort by `source`, then
+`pointer`, then `code`. The CLI writes no trailing newline after JSON.
+
+When `--bindings` or `--dry-run` is present, JSON is an envelope:
+`ok`, `dsl`, `level`, `bindings` (`checked` or `skipped`), `issues`,
+and `dryRun`. `dryRun` is `null` when L4 was not requested or when
+document errors skipped the graph. After a successful walk it is:
+
+```json
+{
+  "reachable": ["home.welcome"],
+  "unreachable": ["home.orphan"],
+  "handlerEdges": [
+    {"from": "home.welcome", "kind": "invoke", "name": "refresh"}
+  ],
+  "truncated": false
+}
+```
+
+Step ids in `reachable` and `unreachable` are `scenarioId.stepId`.
+`handlerEdges` lists YAML `invoke` and `commit` names; the handler
+decides the next step, so those edges do not mark a destination
+reachable. Unreachable steps stay in `dryRun.unreachable`. They are
+not core `DiagnosticCode` values and they do not appear in `issues`.
 
 `--format text` prints one block per issue, then `scenarios`, `ok`,
-`dsl`, and issue counts. Locale is English, matching core `message` and
-`hint` strings.
+`dsl`, and issue counts. L3 adds `bindings:`. L4 adds a short
+`dry-run:` summary and, when needed, an `unreachable:` line. Locale is
+English, matching core `message` and `hint` strings.
 
 ### Successful set (cafe)
 
@@ -364,8 +397,31 @@ printf '%s\n' 'id: demo' 'start: main' 'steps:' '  main:' '    body: []' \
 | `ROW_ID_DUPLICATE` | Two rows share an id |
 | `ROW_SHAPE` | Placement, alone-in-row, toast/poll limits |
 
-`BIND_*` codes appear at bootstrap, and later from `--bindings`. The
-current CLI does not emit them.
+`BIND_*` codes appear at bootstrap and from `--bindings`. Dry-run does
+not add diagnostic codes.
+
+## Dry-run (L4)
+
+`--dry-run` walks the static graph of `goto`, `next`, `call`,
+`scenario`, `details`, `exit`, and `cancel`. The default start is the
+root scenario `start` (`home` when that id is in the set, otherwise the
+first loaded scenario). `--dry-run-from` accepts a unique step id,
+`scenario.step`, or `scenario/step`. `--dry-run-depth` defaults to 64,
+the same bound as the engine transition chain. When the walk stops at
+that limit, `truncated` is `true`.
+
+Cafe YAML never names `checkout` from another scenario: `cart` enters
+it through `invoke: go-checkout`, and `confirm` enters `done` through
+`invoke: place-order`. A dry-run of the cafe set therefore reports
+`checkout.note`, `checkout.confirm`, and `checkout.done` as
+unreachable. That is expected for a static walk.
+
+```bash
+loom-validate --scenarios examples/cafe/src/main/resources/scenarios \
+  --dry-run --format json
+```
+
+Combine L3 and L4 with `--bindings examples/cafe/bindings.yaml --dry-run`.
 
 ## Pre-commit and CI
 

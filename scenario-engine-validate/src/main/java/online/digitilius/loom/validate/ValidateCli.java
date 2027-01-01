@@ -38,7 +38,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Entry point for the {@code loom-validate} command-line tool (L0–L3).
+ * Entry point for the {@code loom-validate} command-line tool (L0–L4).
  */
 public final class ValidateCli {
 
@@ -69,12 +69,18 @@ public final class ValidateCli {
             ValidationRun run = validate(options, in, catalog);
             if (options.format == OutputFormat.JSON) {
                 if (run.envelope()) {
-                    out.print(ValidationJsonFormat.envelope(run.report(), run.level(), run.bindings()));
+                    out.print(ValidationJsonFormat.envelope(
+                            run.report(), run.level(), run.bindings(), run.dryRun()));
                 } else {
                     out.print(run.report().toJson());
                 }
             } else {
-                out.print(ValidationTextFormat.format(run.report(), run.scenarioCount(), run.textBindings()));
+                out.print(ValidationTextFormat.format(
+                        run.report(),
+                        run.scenarioCount(),
+                        run.textBindings(),
+                        options.dryRun,
+                        run.dryRun()));
             }
             return exitCode(run.report(), options.failOnWarning);
         } catch (UsageException ex) {
@@ -117,18 +123,30 @@ public final class ValidateCli {
             throws IOException {
         String stdinYaml = options.stdin ? new String(in.readAllBytes(), StandardCharsets.UTF_8) : null;
         ValidationRun documents = validateDocuments(options, stdinYaml);
-        if (catalog == null) {
-            return documents;
+        ValidationReport report = documents.report();
+        String bindings = BINDINGS_SKIPPED;
+        boolean envelope = options.dryRun;
+        String textBindings = documents.textBindings();
+        if (catalog != null) {
+            List<ValidationIssue> issues = new ArrayList<>(documents.report().issues());
+            issues.addAll(checkBindings(options, stdinYaml, catalog));
+            report = ValidationReport.of(issues);
+            bindings = BINDINGS_CHECKED;
+            envelope = true;
+            textBindings = BINDINGS_CHECKED;
         }
-        List<ValidationIssue> issues = new ArrayList<>(documents.report().issues());
-        issues.addAll(checkBindings(options, stdinYaml, catalog));
+        DryRunReport dryRun = null;
+        if (options.dryRun && documents.report().ok()) {
+            dryRun = DryRun.run(loadDefinitions(options, stdinYaml), options.dryRunFrom, options.dryRunDepth);
+        }
         return new ValidationRun(
-                ValidationReport.of(issues),
+                report,
                 documents.scenarioCount(),
                 options.envelopeLevel(),
-                BINDINGS_CHECKED,
-                true,
-                BINDINGS_CHECKED);
+                bindings,
+                envelope,
+                textBindings,
+                dryRun);
     }
 
     private static ValidationRun validateDocuments(CliOptions options, String stdinYaml) throws IOException {
@@ -182,7 +200,34 @@ public final class ValidateCli {
                 options.envelopeLevel(),
                 BINDINGS_SKIPPED,
                 false,
-                textBindings);
+                textBindings,
+                null);
+    }
+
+    private static List<ScenarioDefinition> loadDefinitions(CliOptions options, String stdinYaml)
+            throws IOException {
+        FragmentRegistry registry = fragmentRegistry(options.fragments);
+        ScenarioYamlLoader loader = new ScenarioYamlLoader(registry);
+        List<ScenarioDefinition> definitions = new ArrayList<>();
+        if (options.stdin) {
+            String source = options.source != null ? options.source : DEFAULT_STDIN_SOURCE;
+            ScenarioDefinition definition = loadDefinition(loader, stdinYaml, source);
+            if (definition != null) {
+                definitions.add(definition);
+            }
+            return definitions;
+        }
+        List<ValidationIssue> ignored = new ArrayList<>();
+        for (Path file : expandScenarioFiles(options.scenarioPaths, ignored)) {
+            if (!Files.isRegularFile(file)) {
+                continue;
+            }
+            ScenarioDefinition definition = loadDefinition(loader, file, file.toString());
+            if (definition != null) {
+                definitions.add(definition);
+            }
+        }
+        return definitions;
     }
 
     private static List<ValidationIssue> checkBindings(CliOptions options, String stdinYaml, BindingCatalog catalog)
@@ -307,7 +352,8 @@ public final class ValidateCli {
             String level,
             String bindings,
             boolean envelope,
-            String textBindings
+            String textBindings,
+            DryRunReport dryRun
     ) {
     }
 
@@ -341,6 +387,9 @@ public final class ValidateCli {
         final boolean failOnWarning;
         final boolean stdin;
         final String source;
+        final boolean dryRun;
+        final String dryRunFrom;
+        final int dryRunDepth;
 
         private CliOptions(
                 List<Path> scenarioPaths,
@@ -350,7 +399,10 @@ public final class ValidateCli {
                 OutputFormat format,
                 boolean failOnWarning,
                 boolean stdin,
-                String source
+                String source,
+                boolean dryRun,
+                String dryRunFrom,
+                int dryRunDepth
         ) {
             this.scenarioPaths = List.copyOf(scenarioPaths);
             this.fragments = fragments;
@@ -360,6 +412,9 @@ public final class ValidateCli {
             this.failOnWarning = failOnWarning;
             this.stdin = stdin;
             this.source = source;
+            this.dryRun = dryRun;
+            this.dryRunFrom = dryRunFrom;
+            this.dryRunDepth = dryRunDepth;
         }
 
         boolean resolvedSetMode() {
@@ -397,6 +452,9 @@ public final class ValidateCli {
             boolean failOnWarning = false;
             boolean stdin = false;
             String source = null;
+            boolean dryRun = false;
+            String dryRunFrom = null;
+            Integer dryRunDepth = null;
 
             for (int i = 0; i < args.length; i++) {
                 String arg = args[i];
@@ -409,9 +467,9 @@ public final class ValidateCli {
                     case "--fail-on-warning" -> failOnWarning = true;
                     case "--stdin" -> stdin = true;
                     case "--source" -> source = requireValue(args, ++i, arg);
-                    case "--dry-run", "--dry-run-from", "--dry-run-depth" -> throw new UsageException(
-                            "--dry-run is not available yet (dry-run graph checks arrive in a later release).",
-                            true);
+                    case "--dry-run" -> dryRun = true;
+                    case "--dry-run-from" -> dryRunFrom = requireValue(args, ++i, arg);
+                    case "--dry-run-depth" -> dryRunDepth = parseDepth(requireValue(args, ++i, arg));
                     default -> {
                         if (arg.startsWith("-")) {
                             throw new UsageException("Unknown option: " + arg, true);
@@ -430,6 +488,9 @@ public final class ValidateCli {
             if (level == ValidationLevel.BINDINGS && bindings == null) {
                 throw new UsageException("--level bindings requires --bindings FILE", true);
             }
+            if ((dryRunFrom != null || dryRunDepth != null) && !dryRun) {
+                throw new UsageException("--dry-run-from and --dry-run-depth require --dry-run", true);
+            }
 
             List<Path> normalizedScenarios = stdin
                     ? List.of()
@@ -442,7 +503,22 @@ public final class ValidateCli {
                     format,
                     failOnWarning,
                     stdin,
-                    source);
+                    source,
+                    dryRun,
+                    dryRunFrom,
+                    dryRunDepth == null ? DryRun.DEFAULT_DEPTH : dryRunDepth);
+        }
+
+        private static int parseDepth(String value) {
+            try {
+                int depth = Integer.parseInt(value);
+                if (depth < 0) {
+                    throw new UsageException("--dry-run-depth must be >= 0", true);
+                }
+                return depth;
+            } catch (NumberFormatException ex) {
+                throw new UsageException("Invalid --dry-run-depth: " + value, true);
+            }
         }
 
         private static ValidationLevel parseLevel(String value) {
@@ -490,11 +566,14 @@ public final class ValidateCli {
                                 [--bindings FILE]
                                 [--level document|set|bindings]
                                 [--format json|text]
+                                [--dry-run]
+                                [--dry-run-from STEP]
+                                [--dry-run-depth N]
                                 [--fail-on-warning]
                                 [--stdin]
                                 [--source LABEL]
 
             L0–L2 validation via ScenarioDocuments. --bindings runs L3 name checks against a
-            BindingCatalog. --dry-run is reserved for a later release.
+            BindingCatalog. --dry-run walks the static step graph with stubs (L4).
             """;
 }

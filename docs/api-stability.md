@@ -177,6 +177,18 @@ Until 1.0 the surface above is what the project intends to keep, not a
 frozen contract: a defect in a stable type is fixed even when the fix is
 observable.
 
+## Experimental validate module
+
+`scenario-engine-validate` is **experimental** and pre-1.0. It is not in
+the Maven Central 0.2.0 aggregation. L4 dry-run constructs a
+`ScenarioEngine` without Spring and registers stubs through types marked
+`@InternalApi`: mutating methods of `parse.ScenarioRegistry`
+(`register`, `setRootScenarioId`), `registry.ScenarioHandlerRegistry`,
+`registry.ScenarioHandlerMethod`, and
+`engine.ScenarioTransitionAlgorithmFactory.forTesting`. Those calls stay
+inside the validate module. Hosts should keep using `ScenarioDocuments`
+and `ScenarioYamlLoader` for L0–L2.
+
 ## Experimental Max modules
 
 `scenario-engine-max` and `scenario-engine-max-starter` ship on Maven Central
