@@ -1,0 +1,57 @@
+# Host binding names for examples/cafe. Used by loom-validate --bindings.
+# Enum classes are not listed: L3 does not load host classes.
+scenarios:
+  home:
+    controller: true
+    actions: [refresh]
+    commit: []
+    loads: [cartButton]
+    sources: []
+    enums: []
+    stepHandlers: []
+    contextKeys: [cart.count]
+  catalog:
+    controller: true
+    actions: []
+    commit: []
+    loads: [cartButton]
+    sources: [menu-categories]
+    enums: []
+    stepHandlers: []
+    contextKeys: [order.category, cart.count]
+  items:
+    controller: true
+    actions: []
+    commit: []
+    loads: [cartButton]
+    sources: [menu-items]
+    enums: []
+    stepHandlers: []
+    contextKeys: [order.itemId, cart.count, items.page, list.pageSize]
+  item:
+    controller: true
+    actions: [add-line]
+    commit: []
+    loads: []
+    sources: []
+    enums: []
+    stepHandlers: [qty]
+    contextKeys: [item.title, item.price, item.description, order.qty, order.itemId]
+  cart:
+    controller: true
+    actions: [line-inc, line-dec, line-remove, go-checkout, clear-cart]
+    commit: []
+    loads: []
+    sources: [cart-lines]
+    enums: []
+    stepHandlers: [review]
+    contextKeys: [cart.summary, cart.lineId]
+  checkout:
+    controller: true
+    actions: [skip-note, place-order]
+    commit: []
+    loads: []
+    sources: []
+    enums: []
+    stepHandlers: [note, confirm, done]
+    contextKeys: [cart.summary, order.note, order.id, order.total]

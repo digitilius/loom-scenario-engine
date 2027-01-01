@@ -21,7 +21,8 @@ package online.digitilius.loom.engine.parse;
  *
  * <p>The constant name is the wire {@code code}. Codes are not localized. One code names one
  * class of violation; the document node sits in {@code pointer} and the detail in {@code message}.
- * {@code BIND_INVOKE_UNDECLARED} is reserved for a later phase and is not emitted in Phase 0.
+ * {@code BIND_INVOKE_UNDECLARED} is a warning from L3 catalog checks when {@code invoke} names
+ * a handler the catalog does not list. Document validation and bootstrap do not emit it.
  */
 public enum DiagnosticCode {
 
@@ -89,7 +90,8 @@ public enum DiagnosticCode {
     BIND_CONTEXT_KEY("Declare each context key once with a consistent type and scope."),
 
     /**
-     * Reserved for a later phase. Phase 0 does not emit this code.
+     * {@code invoke} names a handler the binding catalog does not list. L3 reports this as a
+     * warning; bootstrap does not fail the host for an undeclared invoke.
      */
     BIND_INVOKE_UNDECLARED("Declare a handler for this invoke name.");
 

@@ -29,11 +29,18 @@ final class ValidationTextFormat {
     }
 
     static String format(ValidationReport report, int scenarioCount) {
+        return format(report, scenarioCount, null);
+    }
+
+    static String format(ValidationReport report, int scenarioCount, String bindings) {
         StringBuilder out = new StringBuilder();
         for (ValidationIssue issue : report.issues()) {
             appendIssue(out, issue);
         }
         out.append("scenarios: ").append(scenarioCount).append('\n');
+        if (bindings != null) {
+            out.append("bindings: ").append(bindings).append('\n');
+        }
         out.append("ok: ").append(report.ok()).append('\n');
         out.append("dsl: ").append(report.dsl()).append('\n');
         int errors = 0;
