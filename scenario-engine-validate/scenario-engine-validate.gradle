@@ -38,25 +38,25 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    dependsOn tasks.named('installDist')
 }
 
 tasks.named('check') {
     dependsOn tasks.named('jacocoTestCoverageVerification')
 }
 
-// Placeholder CLI: raise toward :scenario-engine-max floors (0.80 / 0.70) as real commands land in PR 3+.
 jacocoTestCoverageVerification {
     violationRules {
         rule {
             limit {
                 counter = 'INSTRUCTION'
                 value = 'COVEREDRATIO'
-                minimum = 0.50
+                minimum = 0.80
             }
             limit {
                 counter = 'BRANCH'
                 value = 'COVEREDRATIO'
-                minimum = 0.0
+                minimum = 0.70
             }
         }
     }
