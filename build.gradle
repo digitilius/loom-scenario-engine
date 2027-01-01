@@ -47,6 +47,10 @@ def artifactMetadata = [
         'scenario-engine-validate'   : [
                 name       : 'Loom Scenario Engine Validate',
                 description: 'loom-validate CLI for scenario YAML (experimental, pre-1.0; not in Maven Central 0.2.0).'
+        ],
+        'scenario-engine-mcp'        : [
+                name       : 'Loom Scenario Engine MCP',
+                description: 'MCP stdio server for Loom Scenario Engine (experimental, pre-1.0; not in Maven Central 0.2.0).'
         ]
 ]
 
