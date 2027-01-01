@@ -1,2 +1,3 @@
 online.digitilius.loom.autoconfigure.engine.EngineAutoConfiguration
+online.digitilius.loom.autoconfigure.engine.ScenarioDiagnosticsAutoConfiguration
 online.digitilius.loom.autoconfigure.engine.ScenarioMicrometerDiagnosticsAutoConfiguration

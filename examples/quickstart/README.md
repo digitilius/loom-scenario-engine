@@ -54,8 +54,10 @@ build publishes the group `online.digitilius.loom` and contains a
 project named `scenario-engine-starter`. The version in the dependency line is
 not used for matching, so the example always builds against the working tree —
 without `publishToMavenLocal`, without a `mavenLocal()` repository, and
-without a `-SNAPSHOT` ever leaving the machine. `0.2.0-SNAPSHOT` is the
-Gradle version of this repository. It is not on Maven Central.
+without a `-SNAPSHOT` ever leaving the machine. The composite build tracks the
+repository’s current Gradle version (`0.2.1-SNAPSHOT` on `main`). Released
+`0.2.0` starter artifacts are on Maven Central for consumers that do not use
+`includeBuild`.
 
 The relationship is one-directional. The root build does not `include` the
 example, so `./gradlew projects` lists the four engine modules only; examples

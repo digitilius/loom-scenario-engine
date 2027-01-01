@@ -138,7 +138,7 @@ ScenarioTransitionAlgorithmFactory
 ChoiceOptionsResolver
 InputParserRegistry
 InputValidatorRegistry
-ScenarioDiagnostics           ← starter composite, or NOOP
+ScenarioDiagnostics           ← starter composite, or NoOpScenarioDiagnostics fallback
 ScenarioStore                 ← application bean
 ScenarioAdapterContext        ← per instance
              │
