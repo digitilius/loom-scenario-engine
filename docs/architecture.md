@@ -39,7 +39,10 @@ scenario-engine-max-starter
 └── Max adapter Spring Boot auto-configuration (experimental)
 
 scenario-engine-validate
-└── loom-validate CLI for L0–L2 YAML checks (experimental, not in 0.2.0)
+└── loom-validate CLI (L0–L4 YAML checks; experimental, not in 0.2.0)
+
+scenario-engine-mcp
+└── MCP stdio: loom-mcp-authoring + runtime embedding (experimental, not in 0.2.0)
 
 examples/quickstart
 └── standalone composite-build consumer (not a published module)
@@ -55,8 +58,15 @@ a store or create per-user engines.
 `scenario-engine-validate` depends on `scenario-engine` only. It wraps
 `ScenarioDocuments` as the `loom-validate` process for agents, pre-commit,
 and CI. It does not start Spring and does not load application controllers.
-L3 binding catalogs and L4 dry-run are coming soon. Usage, exit codes, and
-output formats are in [Validate scenario YAML](validate.md).
+L3 binding catalogs and L4 dry-run are implemented in this module. Usage, exit
+codes, and output formats are in [Validate scenario YAML](validate.md).
+
+`scenario-engine-mcp` depends on `scenario-engine` and
+`scenario-engine-validate`. Authoring stdio (`loom-mcp-authoring`) exposes
+validate/spec tools and classpath resources. Runtime stdio is embedded by the
+host via `LoomMcpRuntime` and `LoomMcpServer.start`; it does not start Spring.
+There is no HTTP transport in this module. Details:
+[MCP stdio servers](mcp.md).
 
 ## Bootstrap
 
@@ -290,6 +300,7 @@ an updated DSL reference and migration analysis.
 
 - YAML syntax and runtime semantics: [Scenario DSL reference](scenario-dsl.md)
 - Collect-all YAML checks without Spring: [Validate scenario YAML](validate.md)
+- Agent MCP (authoring and runtime stdio): [MCP stdio servers](mcp.md)
 - Controller API: [Controllers](controllers.md)
 - Host boundary: [Adapter kit](adapter-kit.md)
 - Beans, properties, stores: [Configuration](configuration.md)

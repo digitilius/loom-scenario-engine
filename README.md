@@ -29,6 +29,7 @@ Source: <https://github.com/digitilius/loom-scenario-engine>.
 | `online.digitilius.loom:scenario-engine-max` | Max messenger adapter library (experimental, pre-1.0) |
 | `online.digitilius.loom:scenario-engine-max-starter` | Max messenger Spring Boot auto-configuration (experimental, pre-1.0) |
 | `scenario-engine-validate` (in tree) | `loom-validate` CLI for DSL 2.2 YAML (experimental; not in Maven Central 0.2.0) |
+| `scenario-engine-mcp` (in tree) | MCP stdio: `loom-mcp-authoring` and runtime embedding API (experimental; not in Maven Central 0.2.0) |
 
 Java packages live under `online.digitilius.loom`. Release versions are immutable and match Git tags without the `v` prefix.
 
@@ -119,15 +120,16 @@ See [RELEASE.md](RELEASE.md) for the release checklist.
 
 ## Validate scenario YAML
 
-`loom-validate` checks DSL 2.2 documents (L0–L2) without starting Spring.
-Build the launcher with `./gradlew :scenario-engine-validate:installDist`,
-then run
+`loom-validate` checks DSL 2.2 documents without starting Spring. Build with
+`./gradlew :scenario-engine-validate:installDist`, then run
 `scenario-engine-validate/build/install/loom-validate/bin/loom-validate`.
-JSON output matches `ValidationReport.toJson()`. Binding checks
-(`--bindings`) and dry-run (`--dry-run`) are coming soon.
+JSON for L0–L2 matches `ValidationReport.toJson()`; L3 bindings and L4
+dry-run use the extended envelope described in
+[Validate scenario YAML](docs/validate.md).
 
-See [Validate scenario YAML](docs/validate.md) and the
-[agent skill](docs/spec/agent-skill/SKILL.md).
+The same authoring checks are available as MCP tools on `loom-mcp-authoring`
+(build `./gradlew :scenario-engine-mcp:installDist`). See
+[MCP stdio servers](docs/mcp.md) and the [agent skill](docs/spec/agent-skill/SKILL.md).
 
 ## GitHub Packages (optional)
 
@@ -165,6 +167,7 @@ Token needs `read:packages`. Publish explicitly:
 - [Feedback](docs/feedback.md)
 - [Architecture](docs/architecture.md)
 - [Validate scenario YAML](docs/validate.md)
+- [MCP stdio servers](docs/mcp.md)
 - [Agent skill (DSL 2.2)](docs/spec/agent-skill/SKILL.md)
 - [API stability](docs/api-stability.md)
 - [Agents design](docs/design/agents.md)
